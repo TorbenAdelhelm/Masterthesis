@@ -121,7 +121,7 @@ def load_frozen_temperature_model(path, *, asset_root=None, torch_threads=8, ref
         raise ValueError("model configuration must be a mapping")
     release = _mapping(raw.get("release25"), "release25", {
         "repo", "cnn1_dir", "cnn2_dir", "prepared_pki_dir", "fixed_run_id", "device",
-        "cell_size_m", "background_temperature", "random_k",
+        "cell_size_m", "background_temperature", "random_k", "ddunet5081_normalization",
     })
     from ..experiments.reference_selection import apply_model_reference
     if operating_conditions is None:
@@ -207,15 +207,27 @@ def load_frozen_temperature_model(path, *, asset_root=None, torch_threads=8, ref
         if len(tensors) != 1:
             raise ValueError("exactly one fixed input tensor required")
         files = [source, info, tensors[0]]
-    for role in ("cnn1_dir", "cnn2_dir"):
-        files.extend([_checkpoint(paths[role]), _one_file(paths[role], "info.yaml"),
-                      _one_file(paths[role], "HPS_options.yaml")])
+    ddunet = "ddunet5081_normalization" in release
+    if ddunet:
+        if shape != (2560, 2560):
+            raise ValueError("DDU-Net 5081 requires the native 2560-square grid")
+        normalization = asset("ddunet5081_normalization")
+        files.extend(normalization / name for name in ("step1.yaml", "step3.yaml", "provenance.json"))
+        for role in ("cnn1_dir", "cnn2_dir"):
+            files.extend(paths[role] / name for name in ("settings.yaml", "unet.pth"))
+        files.extend(sorted(Path(__file__).with_name("_ddunet5081").glob("*.py")))
+    else:
+        for role in ("cnn1_dir", "cnn2_dir"):
+            files.extend([_checkpoint(paths[role]), _one_file(paths[role], "info.yaml"),
+                          _one_file(paths[role], "HPS_options.yaml")])
     code = paths["repo"]/"code" if (paths["repo"]/"code").is_dir() else paths["repo"]
     files.extend(sorted(code.rglob("*.py")))
     if not list(code.rglob("*.py")):
         raise ValueError("upstream model code is missing")
     inference_modules = ["frozen_temperature.py", "release25.py", "release25_runtime.py",
                          "bounded_streamlines.py", "inference_device.py"]
+    if ddunet:
+        inference_modules.append("ddunet5081.py")
     metadata = {"kind": "frozen_release25_lgcnn", "fixed_run_id": run,
                 "paths": {k: str(v) for k,v in paths.items()}, "asset_root": str(root),
                 "inference_code_sha256": {name: sha256_file(Path(__file__).with_name(name))
@@ -230,7 +242,24 @@ def load_frozen_temperature_model(path, *, asset_root=None, torch_threads=8, ref
     metadata["inference_numerics"] = configure_inference_numerics(device["selected"])
     print(describe_inference_device(device), flush=True)
     torch.set_num_threads(torch_threads)
-    if operating_conditions is None:
+    if ddunet:
+        import json
+        from .ddunet5081 import load_bundle
+        from .release25_runtime import PreparedLGCNNScenario
+        metadata["kind"] = "darus_5081_ddunet_stages_1_3"
+        metadata["normalization"] = json.loads((normalization / "provenance.json").read_text())
+        cnn1, cnn2 = (load_bundle(paths[role+"_dir"], normalization, role, device["selected"])
+                      for role in ("cnn1", "cnn2"))
+        adapter = Release25RuntimeAdapter(cnn1, cnn2, paths["repo"], random_k=random_k, streamline_method=method)
+        if operating_conditions is None:
+            scenario = PreparedLGCNNScenario.from_prepared_pki(paths["prepared_pki_dir"], run, device=device["selected"])
+            if scenario.shape != shape:
+                raise ValueError("prepared tensor shape differs from its metadata")
+            fixed = scenario.fixed
+        else:
+            fixed = prescribed_fixed_fields(operating_conditions, shape, 5., device["selected"])
+            metadata["operating_conditions"] = operating_conditions
+    elif operating_conditions is None:
         runtime = Release25Runtime.from_paths(release25_repo=paths["repo"], cnn1_dir=paths["cnn1_dir"],
             cnn2_dir=paths["cnn2_dir"], prepared_pki_dir=paths["prepared_pki_dir"], run_id=run,
             device=device["selected"], random_k=random_k, streamline_method=method)

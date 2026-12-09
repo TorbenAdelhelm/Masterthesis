@@ -1,0 +1,20 @@
+# Two trained DDU-Net stages plus the numerical random-K streamline stage.
+release25:
+  repo: external/release25-repo/Heat-Plume-Prediction
+  cnn1_dir: models/DDUNet_randomK101dp_step1
+  cnn2_dir: models/DDUNet_randomK101dp_step3
+  ddunet5081_normalization: data/ddunet5081/normalization
+  prepared_pki_dir: data/ddunet5081/{reference_id}/prepared_pki
+  fixed_run_id: RUN_112
+  device: auto
+  cell_size_m: 5.0
+  background_temperature: 10.6
+  random_k: true
+qoi:
+  # The full temperature grid uses native coordinates.
+  receptors: [[1078, 1298], [1138, 1298], [1067, 1255]]
+  mean_anomaly_roi: [1062, 1362, 1222, 1402]
+streamlines:
+  mode: bounded
+  method: RK45
+  max_nfev: 100000

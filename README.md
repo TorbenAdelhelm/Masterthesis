@@ -75,5 +75,4 @@ runs only when `PFLOTRAN_TEST_EXE` points to an installed executable.
 - [Current results and limitations](docs/current_status.md)
 - [Mathematical methods](docs/methodology.md)
 - [Experiment commands and configuration reference](docs/workflow_reference.md)
-- [Earlier experiments and validation history](https://github.com/TorbenAdelhelm/Masterthesis/blob/archive/docs/experiment_history.md)
-- [Archived 5081 DDU-Net experiment](https://github.com/TorbenAdelhelm/Masterthesis/blob/archive/docs/ddunet5081.md)
+- [Earlier experiments and validation history](docs/experiment_history.md)

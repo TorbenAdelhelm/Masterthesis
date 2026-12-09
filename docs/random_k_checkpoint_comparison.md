@@ -51,7 +51,7 @@ python -m subsurface_uq.experiments.compare_checkpoints --scenario synthetic --r
 # Historical input and the verified PFLOTRAN target from the historical recovery study.
 python -m subsurface_uq.experiments.compare_checkpoints --scenario historical --run RUN_4 --out run_output/comparison_historical_4
 
-# Optional 5064 RUN_112 case, prepared separately on the archive branch.
+# Both LGCNNs on the prepared 5064 RUN_112 case.
 python -m subsurface_uq.experiments.compare_checkpoints --scenario 5064 --run RUN_112 --out run_output/comparison_5064_112
 
 # First conditional draw, with the historical RUN_4 pump and pressure fields.

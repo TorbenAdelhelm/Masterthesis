@@ -31,7 +31,7 @@ within each run. These figures cannot establish calibration at a fixed site.
   model uncertainty between observations. See [registration](borehole_locations.md)
   for assumptions about which measurements belong to a RUN.
 - The [active comparison](random_k_checkpoint_comparison.md) uses releases 5082
-  and 5080. [5081](https://github.com/TorbenAdelhelm/Masterthesis/blob/archive/docs/ddunet5081.md) is a separate archived DDU-Net experiment.
+  and 5080. [5081](ddunet5081.md) is a separate archived DDU-Net experiment.
 - [Controlled synthetic studies](controlled_field_benchmark.md) test statistical
   coverage against hidden synthetic truths. [Historical recovery](historical_run_recovery.md)
   uses simulator outputs associated with their original inputs.
@@ -40,6 +40,6 @@ within each run. These figures cannot establish calibration at a fixed site.
   [localized perturbation](localized_input_scan.md) tests response to a specified
   change. Its score depends on the perturbation law and the chosen output area.
 
-See the [experiment history](https://github.com/TorbenAdelhelm/Masterthesis/blob/archive/docs/experiment_history.md) for prior results, validation
+See the [experiment history](experiment_history.md) for prior results, validation
 scope and development notes. The [command reference](workflow_reference.md)
 contains the longer reproduction instructions.

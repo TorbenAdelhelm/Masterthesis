@@ -30,33 +30,46 @@ def test_generated_field_without_solver_label_only_reports_model_distance():
         crop_origin((2, 2), (3, 3))
 
 
-def test_both_lgcnns_share_one_label_footprint():
+def test_three_models_share_one_label_footprint():
     label = np.arange(64, dtype=float).reshape(8, 8)
-    predictions = {"realK": label[2:6, 2:6], "randomK": label[1:7, 1:7] + 2}
+    predictions = {"realK": label[2:6, 2:6], "randomK": label[1:7, 1:7] + 2,
+                   "ddunet5081": label + 3}
     starts = {key: crop_origin(label.shape, a.shape) for key, a in predictions.items()}
     scores = paired_scores(predictions, starts, label.shape, label)
     assert scores["rows"] == scores["columns"] == 4
     assert scores["realK_rmse_C"] == 0
     assert scores["randomK_rmse_C"] == scores["between_models_rms_C"] == 2
+    assert scores["ddunet5081_rmse_C"] == scores["realK_vs_ddunet5081_rms_C"] == 3
+    assert scores["randomK_vs_ddunet5081_rms_C"] == 1
 
 
 def test_example_receptors_and_roi_identify_the_same_native_cells():
     configs = Path(__file__).resolve().parents[1] / "configs"
     physical = []
     for name, output in [("frozen_temperature.by_reference.auto.example.yaml", 1028),
-                         ("frozen_temperature.random_k.by_reference.yaml", 2227)]:
+                         ("frozen_temperature.random_k.by_reference.yaml", 2227),
+                         ("frozen_temperature.ddunet5081.yaml", 2560)]:
         qoi = yaml.safe_load((configs / name).read_text())["qoi"]
         row, col = crop_origin((2560, 2560), (output, output))
         physical.append(([(r+row, c+col) for r, c in qoi["receptors"]],
                          (np.array(qoi["mean_anomaly_roi"]) + [row, row, col, col]).tolist()))
-    assert physical[0] == physical[1]
+    assert physical[0] == physical[1] == physical[2]
 
 
-def test_pair_scores_reject_unmatched_models():
-    fields = {"realK": np.zeros((2, 2)), "other": np.zeros((2, 2))}
-    with pytest.raises(ValueError, match="5082 and 5080"):
-        paired_scores(fields, {key: (0, 0) for key in fields}, (2, 2))
-
+@pytest.mark.parametrize("has_label", [False, True])
+def test_5082_5081_pair_scores_only_selected_models(has_label):
+    target = np.arange(64, dtype=float).reshape(8, 8)
+    predictions = {"realK": target[2:6, 2:6] + 1, "ddunet5081": target + 3}
+    origins = {"realK": (2, 2), "ddunet5081": (0, 0)}
+    scores = paired_scores(predictions, origins, target.shape, target if has_label else None)
+    assert scores["between_models_rms_C"] == 2
+    assert scores["rows"] == scores["columns"] == 4
+    assert not any("randomK" in key for key in scores)
+    if has_label:
+        assert scores["realK_rmse_C"] == 1
+        assert scores["ddunet5081_rmse_C"] == 3
+    else:
+        assert not any("rmse" in key or "mae" in key for key in scores)
 
 def test_active_comparison_uses_only_5082_and_5080_on_same_draw(tmp_path, monkeypatch):
     fields = np.full((2, 6, 6), 2e-10)

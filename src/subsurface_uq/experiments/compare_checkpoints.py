@@ -36,8 +36,6 @@ def crop_origin(outer, inner):
 
 
 def paired_scores(predictions, origins, native_shape, label=None):
-    if set(predictions) != set(CONFIGS) or set(origins) != set(CONFIGS):
-        raise ValueError("Provide predictions and origins for exactly the 5082 and 5080 LGCNNs")
     arrays = dict(predictions)
     starts = dict(origins)
     if label is not None:
@@ -51,9 +49,15 @@ def paired_scores(predictions, origins, native_shape, label=None):
     for k, a in arrays.items():
         slices = tuple(slice(t - s, e - s) for t, e, s in zip(top, end, starts[k]))
         fields[k] = a[slices]
-    difference = compare_temperature_fields(fields["randomK"], fields["realK"], alignment="strict")
+    # Keep the original LGCNN pair as the primary distance in three-model runs.
+    other = "randomK" if "randomK" in predictions else "ddunet5081"
+    difference = compare_temperature_fields(fields[other], fields["realK"], alignment="strict")
     result = {"row_start": top[0], "column_start": top[1], "rows": end[0] - top[0],
               "columns": end[1] - top[1], "between_models_rms_C": difference.rmse}
+    if "ddunet5081" in predictions and "randomK" in predictions:
+        for key in ("realK", "randomK"):
+            result[key + "_vs_ddunet5081_rms_C"] = compare_temperature_fields(
+                fields[key], fields["ddunet5081"], alignment="strict").rmse
     for key in predictions:
         result[key + "_min_C"] = float(fields[key].min())
         result[key + "_max_C"] = float(fields[key].max())
@@ -77,7 +81,6 @@ def permeability_support(field, bounds):
 def compare(args, stage):
     root, run = args.root.resolve(), reference_name(args.run)
     prepared = {"synthetic": root / "data/synthetic_release/prepared_temperature",
-                # Optional prepared inputs from the archived 5064 data converter.
                 "5064": root / "data/ddunet5081" / run / "prepared_pki",
                 "historical": root / "data/reference_cases" / run / "prepared_pki"}[args.scenario]
     label = None
