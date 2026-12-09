@@ -178,8 +178,14 @@ def verify(folder, years, k, cells):
 
         temperature = field("Temperature [C]")
         field("Liquid Pressure [Pa]")
-        if not np.allclose(field("Permeability X [m^2]"), k, rtol=2e-6, atol=0):
-            raise ValueError("Permeability differs from the submitted field")
+        # The deck supplies one isotropic field. Builds can report it as a
+        # scalar or as a directional component. Check both if both are present.
+        names = [name for name in ("Permeability [m^2]", "Permeability X [m^2]") if name in group]
+        if not names:
+            raise ValueError(f"Missing scalar or X permeability in final snapshot. Found {list(group)}")
+        for name in names:
+            if not np.allclose(field(name), k, rtol=2e-6, atol=0):
+                raise ValueError(f"Permeability differs from the submitted field ({name})")
         actual = field("Material ID")
         expected = np.ones(k.shape, dtype=np.int32)
         for cell in cells:
@@ -188,8 +194,39 @@ def verify(folder, years, k, cells):
             raise ValueError("Pump locations differ from the submitted layout")
         if temperature.max() <= 10.6 + 1.e-6:
             raise ValueError("No temperature increase after injection")
-        return {"snapshot": matches[0], "temperature_min_C": float(temperature.min()),
+        return {"snapshot": matches[0], "permeability_datasets": names,
+                "temperature_min_C": float(temperature.min()),
                 "temperature_max_C": float(temperature.max())}
+
+
+def finish_verification(folder, metadata, k):
+    years = metadata["final_years"]
+    cells = metadata["pump_cells_rc"]
+    metrics = verify(folder, years, k, cells)
+    if "error" in metadata:
+        metadata["previous_verification_error"] = metadata.pop("error")
+    metadata.update(status="verified", **metrics)
+    path = folder / "run.json"
+    with tempfile.NamedTemporaryFile("w", dir=folder, delete=False, encoding="utf-8") as tmp:
+        tmp.write(json.dumps(metadata, indent=2)+"\n")
+    Path(tmp.name).replace(path)
+    print(f"Verified {years:g} y, {k.shape[0]} x {k.shape[1]}, {len(cells)} pumps. "
+          f"Peak {metrics['temperature_max_C']:.4f} C. Output: {folder / 'pflotran.h5'}")
+
+
+def recheck(folder):
+    """Validate a completed launch using its saved inputs, without running PFLOTRAN."""
+    metadata = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+    if metadata.get("returncode") != 0 or metadata.get("status") not in ("failed", "verified"):
+        raise ValueError("Rechecking requires a completed solver run with exit code zero")
+    shape = tuple(metadata["shape_rc"])
+    with h5py.File(folder / "permeability.h5", "r") as f:
+        k = f["Permeability"][:].reshape(shape)
+        if not np.array_equal(f["Cell Ids"][:], np.arange(1, k.size+1)):
+            raise ValueError("Unexpected cell ordering in permeability.h5")
+    if hashlib.sha256(k.tobytes()).hexdigest() != metadata["permeability_sha256"]:
+        raise ValueError("Saved permeability does not match the recorded input hash")
+    finish_verification(folder, metadata, k)
 
 
 def main(argv=None):
@@ -202,6 +239,8 @@ def main(argv=None):
     parser.add_argument("--permeability", type=Path, help="2-D .npy in m^2, centered on the simulation")
     parser.add_argument("--out", type=Path, help="New directory, created once. Default is unique per run.")
     parser.add_argument("--prepare-only", action="store_true", help="Write all inputs and skip execution")
+    parser.add_argument("--verify-only", type=Path, metavar="RUN_DIR",
+                        help="Recheck an existing solver run without launching PFLOTRAN")
     parser.add_argument("--exe", help="PFLOTRAN executable, overrides PFLOTRAN_EXE and PATH")
     parser.add_argument("--ipvs", action="store_true",
                         help="Use the IPVS PFLOTRAN and PETSc defaults under /scratch/<user>/software")
@@ -210,6 +249,15 @@ def main(argv=None):
     parser.add_argument("--launcher-arg", action="append", default=[], help="Repeat e.g. --launcher-arg=--mpi=pmix")
     parser.add_argument("--solver-arg", action="append", default=[], help="Repeat for each extra PFLOTRAN argument")
     args = parser.parse_args(argv)
+    if args.verify_only is not None:
+        if args.out or args.prepare_only:
+            parser.error("--verify-only cannot be combined with --out or --prepare-only")
+        try:
+            recheck(args.verify_only.resolve())
+        except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
+            print(f"Output verification failed: {exc}", file=sys.stderr)
+            return 1
+        return 0
     if args.ranks < 1 or (args.launcher == "direct" and (args.ranks != 1 or args.launcher_arg)):
         parser.error("Use positive ranks and select an MPI or srun launcher for multiple ranks or launcher flags")
     smoke = args.case == "smoke"
@@ -263,10 +311,7 @@ def main(argv=None):
             record("failed", error=f"Solver exited with {result.returncode}")
             print(f"Solver exited with {result.returncode}. See {folder / 'solver.log'}", file=sys.stderr)
             return result.returncode if result.returncode > 0 else 128-result.returncode
-        metrics = verify(folder, years, k, cells)
-        record("verified", **metrics)
-        print(f"Verified {years:g} y, {shape[0]} x {shape[1]}, {len(cells)} pumps. "
-              f"Peak {metrics['temperature_max_C']:.4f} C. Output: {folder / 'pflotran.h5'}")
+        finish_verification(folder, metadata, k)
         return 0
     except (OSError, ValueError, KeyError) as exc:
         record("failed", error=str(exc))

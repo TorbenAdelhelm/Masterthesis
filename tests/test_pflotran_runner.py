@@ -43,14 +43,18 @@ with h5py.File('pflotran.h5', 'w') as f:
     g['Temperature [C]'] = np.full(k.size, np.nan if mode=='nan' else 11.)
     g['Liquid Pressure [Pa]'] = np.full(k.size, 800000.)
     g['Material ID'] = material if mode!='wrong_pumps' else np.ones_like(material)
-    g['Permeability X [m^2]'] = k if mode!='wrong_k' else 2*k
+    if mode not in ('scalar', 'wrong_scalar', 'missing_k'):
+        g['Permeability X [m^2]'] = k if mode!='wrong_k' else 2*k
+    if mode in ('scalar', 'wrong_scalar', 'conflicting'):
+        g['Permeability [m^2]'] = k if mode=='scalar' else 2*k
 """, encoding="utf-8")
     return str(path)
 
 
 @pytest.mark.parametrize("mode,code", [
     ("ok", 0), ("nonzero", 13), ("no_output", 1), ("early", 1),
-    ("nan", 1), ("wrong_pumps", 1), ("wrong_k", 1)])
+    ("nan", 1), ("wrong_pumps", 1), ("wrong_k", 1), ("scalar", 0),
+    ("wrong_scalar", 1), ("missing_k", 1), ("conflicting", 1)])
 def test_launch_and_verify(tmp_path, stand_in, mode, code, monkeypatch):
     folder = tmp_path / "simulation with spaces"
     monkeypatch.setenv("PFLOTRAN_EXE", sys.executable)
@@ -64,6 +68,45 @@ def test_launch_and_verify(tmp_path, stand_in, mode, code, monkeypatch):
     with pytest.raises(SystemExit):
         runner.main(["--out", str(folder), "--prepare-only"])
     assert json.loads((folder / "run.json").read_text()) == run
+
+
+def test_recheck_existing_scalar_output_without_launch(tmp_path, stand_in, monkeypatch):
+    folder = tmp_path / "previous case"
+    source = tmp_path / "map.npy"
+    np.save(source, np.linspace(1e-10, 3e-10, 20*24).reshape(20, 24))
+    assert runner.main(["--out", str(folder), "--grid", "20", "24", "--layout", "triangle",
+                        "--permeability", str(source), "--exe", sys.executable,
+                        "--solver-arg", stand_in, "--solver-arg", "scalar"]) == 0
+    source.unlink()  # The original map need not be available on the rechecking machine.
+    path = folder / "run.json"
+    run = json.loads(path.read_text())
+    old_error = "Missing Permeability X [m^2] in final snapshot"
+    run.update(status="failed", error=old_error)
+    path.write_text(json.dumps(run))
+    saved = {p: p.read_bytes() for p in folder.iterdir() if p != path}
+    monkeypatch.setattr(runner.subprocess, "run", lambda *a, **kw: pytest.fail("launched solver"))
+    assert runner.main(["--verify-only", str(folder)]) == 0
+    checked = json.loads(path.read_text())
+    assert checked["status"] == "verified" and "error" not in checked
+    assert checked["previous_verification_error"] == old_error
+    assert checked["permeability_datasets"] == ["Permeability [m^2]"]
+    assert checked["command"] == run["command"] and checked["elapsed_s"] == run["elapsed_s"]
+    assert all(p.read_bytes() == data for p, data in saved.items())
+
+
+@pytest.mark.parametrize("problem", ["nonzero", "wrong_scalar", "tampered_input", "wrong_pumps"])
+def test_recheck_rejects_bad_runs_and_preserves_record(tmp_path, stand_in, problem):
+    folder = tmp_path / "case"
+    mode = "scalar" if problem == "tampered_input" else problem
+    runner.main(["--out", str(folder), "--exe", sys.executable,
+                 "--solver-arg", stand_in, "--solver-arg", mode])
+    if problem == "tampered_input":
+        with h5py.File(folder / "permeability.h5", "r+") as f:
+            f["Permeability"][0] *= 2
+    path = folder / "run.json"
+    before = path.read_bytes()
+    assert runner.main(["--verify-only", str(folder)]) == 1
+    assert path.read_bytes() == before
 
 
 def test_mesh_and_nested_input(tmp_path):

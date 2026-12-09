@@ -71,7 +71,21 @@ The runner prints the working directory under `run_output/pflotran_5080/`. Speci
 - `pflotran.in`, `mesh.uge`, `north.ex`, `south.ex`, pump `.vs` files and `permeability.h5` are the solver inputs.
 - `solver.log` captures stdout and stderr. Check this and PFLOTRAN's own `pflotran.out` if execution fails.
 - `run.json` records the case, field hash, actual command, execution status and verification results. A normal execution succeeds only if the process exits cleanly and the final `pflotran.h5` snapshot has the expected temperature, pressure, permeability and pump map, finite values and a temperature rise. `prepared` means the solver was skipped. `verified` confirms the expected outputs and input alignment. Physical convergence requires separate checks.
-- The reader expects the single-file HDF5 format and 5080 dataset names. If a PFLOTRAN release uses different names or time units, keep the output and compare the reported schema before rerunning. The original archive identifies its solver as a PFLOTRAN development version.
+- The reader accepts `Permeability [m^2]` and `Permeability X [m^2]` for this isotropic deck. Every supported permeability dataset present in the final snapshot must match the submitted field.
+
+### Recheck an existing run
+
+If the solver exited with code zero but the output check failed, use the directory
+containing `run.json`, `permeability.h5` and `pflotran.h5`.
+
+```bash
+python3 examples/pflotran_5080/run.py --verify-only run_output/pflotran_5080/smoke-along-XXXXXXXX
+```
+
+Replace `smoke-along-XXXXXXXX` with the actual directory name. This command checks the
+saved input hash, pump layout and final snapshot without launching PFLOTRAN.
+Success updates `run.json` and preserves the earlier error under
+`previous_verification_error`. A failed recheck leaves the record unchanged.
 
 For solver-independent tests use `python -m pytest tests/test_pflotran_runner.py` with pytest installed. To include a real direct run, set `PFLOTRAN_TEST_EXE` to the executable path first.
 
