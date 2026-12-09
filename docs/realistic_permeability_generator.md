@@ -142,10 +142,10 @@ Example for the fixed RQ1 run:
 python -m subsurface_uq.experiments.realistic_permeability georeference-domain \
   --raw-dataset data/dataset_100hp_giant_real_fixP0_0025 \
   --run RUN_1 \
-  --reference-grid "C:/Users/Torbe/Desktop/MT/Daten/Messdaten/kf-Werte München/kf-Werte-3D Modell/3D_K_Field_Munich_K_P10_P50_P90.csv" \
+  --reference-grid "data/Messdaten/kf-Werte München/kf-Werte-3D Modell/3D_K_Field_Munich_K_P10_P50_P90.csv" \
   --reference-column K_P50 \
   --reference-z-mode top \
-  --measurements "C:/Users/Torbe/Desktop/MT/Daten/Messdaten/kf-Werte München/kf_werte_190201.xlsx" \
+  --measurements "data/Messdaten/kf-Werte München/kf_werte_190201.xlsx" \
   --raw-cell-size-m 5 \
   --require-validated \
   --plots-dir run_output/realistic_k/georeference_plots \
@@ -187,8 +187,8 @@ Example:
 python -m subsurface_uq.experiments.realistic_permeability georeference-sweep \
   --raw-dataset data/dataset_100hp_giant_real_fixP0_0025 \
   --runs RUN_1 RUN_2 RUN_3 \
-  --reference-grid "C:/Users/Torbe/Desktop/MT/Daten/Messdaten/kf-Werte München/kf-Werte-3D Modell/3D_K_Field_Munich_K_P10_P50_P90.csv" \
-  --measurements "C:/Users/Torbe/Desktop/MT/Daten/Messdaten/kf-Werte München/kf_werte_190201.xlsx" \
+  --reference-grid "data/Messdaten/kf-Werte München/kf-Werte-3D Modell/3D_K_Field_Munich_K_P10_P50_P90.csv" \
+  --measurements "data/Messdaten/kf-Werte München/kf_werte_190201.xlsx" \
   --raw-cell-size-m 5 \
   --output-dir run_output/realistic_k/georeference_sweep
 ```
@@ -582,8 +582,8 @@ Example:
 
 ```bash
 python -m subsurface_uq.experiments.realistic_permeability measurement-evaluate \
-  --measurements "C:/Users/Torbe/Desktop/MT/Daten/Messdaten/kf-Werte München/kf_werte_190201.xlsx" \
-  --reference-grid "C:/Users/Torbe/Desktop/MT/Daten/Messdaten/kf-Werte München/kf-Werte-3D Modell/3D_K_Field_Munich_K_P10_P50_P90.csv" \
+  --measurements "data/Messdaten/kf-Werte München/kf_werte_190201.xlsx" \
+  --reference-grid "data/Messdaten/kf-Werte München/kf-Werte-3D Modell/3D_K_Field_Munich_K_P10_P50_P90.csv" \
   --models matern32 exponential radial_exponential \
   --lag-bin-m 250 \
   --max-lag-m 3000 \
@@ -619,8 +619,8 @@ conditioned on all accepted real measurements:
 
 ```bash
 python -m subsurface_uq.experiments.realistic_permeability measurement-condition \
-  --measurements "C:/Users/Torbe/Desktop/MT/Daten/Messdaten/kf-Werte München/kf_werte_190201.xlsx" \
-  --reference-grid "C:/Users/Torbe/Desktop/MT/Daten/Messdaten/kf-Werte München/kf-Werte-3D Modell/3D_K_Field_Munich_K_P10_P50_P90.csv" \
+  --measurements "data/Messdaten/kf-Werte München/kf_werte_190201.xlsx" \
+  --reference-grid "data/Messdaten/kf-Werte München/kf-Werte-3D Modell/3D_K_Field_Munich_K_P10_P50_P90.csv" \
   --calibration run_output/realistic_k/measurements/measurement_calibration.yaml \
   --observation-std-log10-k 0 \
   --output run_output/realistic_k/measurements/conditioned_real_measurements.npz

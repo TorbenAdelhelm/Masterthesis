@@ -50,6 +50,17 @@ def test_base10_lognormal_target_semantics_and_no_clipping():
     assert result["fraction_inside_interval"] == pytest.approx(expected, abs=0.01)
 
 
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+def test_constant_field_has_undefined_shape_moments():
+    target = Base10LognormalTarget.from_mapping({})
+    report = validate_hydraulic_conductivity_marginal(np.full(64, 1.2e-3), target)
+    shape = report["normality_deviation"]
+    assert shape["undefined_shape_moments"]
+    assert shape["skewness_log10"] is None
+    assert shape["excess_kurtosis_log10"] is None
+    assert np.isfinite(shape["qq_rmse_standardized"])
+
+
 def test_target_mapping_disambiguates_std_and_variance():
     default = Base10LognormalTarget.from_mapping({})
     assert default.log10_std == pytest.approx(0.5)

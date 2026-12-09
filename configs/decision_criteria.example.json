@@ -1,0 +1,29 @@
+[
+  {
+    "id": "receptor_001",
+    "label": "Receptor 1 and affected area",
+    "receptor": "receptor_001",
+    "receptor_limit_C": 0.1,
+    "area_threshold_C": 1.0,
+    "area_limit_m2": 50000.0,
+    "probability_budget": 0.05
+  },
+  {
+    "id": "receptor_002",
+    "label": "Receptor 2 and affected area",
+    "receptor": "receptor_002",
+    "receptor_limit_C": 0.1,
+    "area_threshold_C": 1.0,
+    "area_limit_m2": 50000.0,
+    "probability_budget": 0.05
+  },
+  {
+    "id": "receptor_003",
+    "label": "Receptor 3 and affected area",
+    "receptor": "receptor_003",
+    "receptor_limit_C": 0.1,
+    "area_threshold_C": 1.0,
+    "area_limit_m2": 50000.0,
+    "probability_budget": 0.05
+  }
+]

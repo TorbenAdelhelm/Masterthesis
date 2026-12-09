@@ -19,6 +19,10 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
+      - name: Set up Node.js for dashboard tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - name: Install package
         run: python -m pip install -e ".[test,perlin]"
       - name: Run tests
@@ -33,12 +37,24 @@ jobs:
           python -m subsurface_uq.experiments.measurement_density --help
           subsurface-uq-measurement-density --help
           subsurface-uq-controlled-fields --help
+          subsurface-uq-regenerate-input --help
+          subsurface-uq-check-device --help
+          subsurface-uq-check-device --device cpu --json
           subsurface-uq-structural-profiles --help
           subsurface-uq-density-gallery --help
           subsurface-uq-measurement-model-validation --help
+          subsurface-uq-study-server --help
+          subsurface-uq-localized-scan --help
+          python examples/pflotran_5080/run.py --prepare-only
+          python examples/paired_pce_5080/run.py --help
+          python examples/paired_pce_5080/check_layouts.py --help
+          python examples/RUN4_Well_copula/study.py --help
+          python examples/RUN4_Well_copula/metrics.py --help
+          python examples/RUN4_Well_copula/validate.py --help
           python examples/reference_pilot/run_temperature_pilot.py --help
           python examples/reference_pilot/run_matched_kernel_study.py --help
           python examples/reference_pilot/fit_reference_kernel_models.py --help
+          python examples/reference_pilot/prepare_data.py --help
       - name: Save test results
         if: always()
         uses: actions/upload-artifact@v4

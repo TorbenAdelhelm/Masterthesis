@@ -150,8 +150,12 @@ def _normality_metrics(logs: Array, target: Base10LognormalTarget) -> dict[str, 
     probabilities = (np.arange(sampled.size, dtype=np.float64) + 0.5) / sampled.size
     expected_logs = target.log10_mean + target.log10_std * norm.ppf(probabilities)
     observed_sorted = np.sort(sampled)
-    raw_skew = skew(sampled, bias=False) if sampled.size > 2 else 0.0
-    raw_kurtosis = kurtosis(sampled, fisher=True, bias=False) if sampled.size > 3 else 0.0
+    if sampled.min() == sampled.max():
+        # Both standardized moments divide by zero for a constant field.
+        raw_skew = raw_kurtosis = np.nan
+    else:
+        raw_skew = skew(sampled, bias=False) if sampled.size > 2 else 0.0
+        raw_kurtosis = kurtosis(sampled, fisher=True, bias=False) if sampled.size > 3 else 0.0
     return {
         "skewness_log10": _finite_or_none(raw_skew),
         "excess_kurtosis_log10": _finite_or_none(raw_kurtosis),

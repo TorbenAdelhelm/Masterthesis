@@ -3,6 +3,7 @@ import sys
 import types
 
 import numpy as np
+import pytest
 import torch
 import torch.nn as nn
 import yaml
@@ -75,6 +76,11 @@ def test_prepared_scenario_recovers_physical_pki(tmp_path):
     torch.testing.assert_close(scenario.fixed.pressure, pressure)
     torch.testing.assert_close(scenario.fixed.material_id, material)
     assert scenario.shape == (5, 7)
+
+    material[2, 3] = 1.6
+    torch.save(torch.stack([pressure, permeability, material]), root / "Inputs" / "RUN_0")
+    with pytest.raises(ValueError, match="Material ID"):
+        PreparedLGCNNScenario.from_prepared_pki(root, "RUN_0")
 
 
 class _Step1(nn.Module):
@@ -204,3 +210,8 @@ def test_standard_model_loader_uses_release25_hps_contract(tmp_path):
     assert bundle.in_channels == 3
     assert bundle.out_channels == 2
     assert bundle.model.training is False
+
+    info["Labels"]["vx"]["index"], info["Labels"]["vy"]["index"] = 1, 0
+    (model_dir / "info.yaml").write_text(yaml.safe_dump(info), encoding="utf-8")
+    with pytest.raises(ValueError, match="Labels channel order"):
+        load_standard_release25_model(model_dir, repo, role="cnn1")

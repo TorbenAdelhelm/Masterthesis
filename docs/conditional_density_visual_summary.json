@@ -505,11 +505,11 @@
     "tests": "654",
     "time": "572.998",
     "timestamp": "2026-10-26T21:21:17.725472+01:00",
-    "hostname": "DESKTOP-VE9O52M"
+    "hostname": "redacted"
   },
   "gallery_control_check": {
     "status": "passed",
-    "report": "C:\\Users\\Torbe\\.codex\\.chatgpt-projects\\g-p-6a95d44db80481919a73cf33c378a02a\\candidate-repository\\run_output\\conditional_density_visual_20261026\\report.html",
+    "report": "run_output/conditional_density_visual_20261026/report.html",
     "interaction_cases": 20,
     "verified_image_and_array_links": 320,
     "method": "offline JavaScript execution with an in-memory DOM; no browser rendering or network"
@@ -517,7 +517,7 @@
   "completed_lgcnn_evaluations": 41,
   "observation_condition_number": 20017.974699336275,
   "supplementary_temperature_figure": {
-    "source": "C:\\Users\\Torbe\\.codex\\.chatgpt-projects\\g-p-6a95d44db80481919a73cf33c378a02a\\analysis\\conditional_density_visual_20261026\\temperature_overview.py",
+    "source": "analysis/conditional_density_visual_20261026/temperature_overview.py",
     "source_sha256": "15735d442b8cb9ce7e5ee0b2375ae8ab9a684a2ee8fe6d58ea9f8af7de100a6d",
     "normalization": "shared PowerNorm gamma=.5 for mean and SD; SymLogNorm linthresh=.01 C for signed errors; display only"
   }

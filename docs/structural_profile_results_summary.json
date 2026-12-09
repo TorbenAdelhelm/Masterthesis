@@ -7680,7 +7680,7 @@
     "tests": "649",
     "time": "686.741",
     "timestamp": "2026-10-26T19:47:19.795487+01:00",
-    "hostname": "DESKTOP-VE9O52M"
+    "hostname": "redacted"
   },
   "final_focused_suite": {
     "name": "pytest",
@@ -7690,7 +7690,7 @@
     "tests": "24",
     "time": "177.719",
     "timestamp": "2026-10-26T20:28:13.019984+01:00",
-    "hostname": "DESKTOP-VE9O52M"
+    "hostname": "redacted"
   },
   "post_execution_changes": "portable catalog paths and Gaussian driving-field metadata wording only; original hashed execution sources retained; no parameter, draw, model-query or run-ledger changes",
   "larger_study": {

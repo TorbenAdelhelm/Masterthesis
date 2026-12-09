@@ -52,7 +52,7 @@ def _load_torch_tensor(path: Path, *, device: str | torch.device = "cpu") -> tor
     return torch.as_tensor(value, dtype=torch.float32, device=device)
 
 
-def _one_run_file(root: Path, directory: str, run_id: str) -> Path:
+def prepared_run_tensor_path(root: Path, directory: str, run_id: str) -> Path:
     candidates = [root / directory / run_id, root / directory / f"{run_id}.pt"]
     existing = [path for path in candidates if path.is_file()]
     if len(existing) != 1:
@@ -106,7 +106,7 @@ def load_prepared_temperature_label(
         raise FileNotFoundError(info_path)
 
     info = _load_yaml(info_path)
-    label = _load_torch_tensor(_one_run_file(root, "Labels", run_id), device=device)
+    label = _load_torch_tensor(prepared_run_tensor_path(root, "Labels", run_id), device=device)
 
     if label.ndim == 2:
         label = label.unsqueeze(0)

@@ -35,7 +35,7 @@
       "fraction": 0.25,
       "seed": 20261026
     },
-    "measurements": "C:/Users/Torbe/Desktop/MT/Daten/Messdaten/kf-Werte M\u00fcnchen/kf_werte_190201.xlsx",
+    "measurements": "data/Messdaten/kf-Werte M\u00fcnchen/kf_werte_190201.xlsx",
     "models": [
       "iid_normal",
       "legacy_matern32",

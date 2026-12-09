@@ -1,4 +1,4 @@
-measurements: C:/Users/Torbe/Desktop/MT/Daten/Messdaten/kf-Werte München/kf_werte_190201.xlsx
+measurements: "../data/Messdaten/kf-Werte München/kf_werte_190201.xlsx"
 sheet_name: kf_werte_180223
 stratigraphy: q
 groundwater_state: ungespannt

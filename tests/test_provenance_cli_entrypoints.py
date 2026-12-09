@@ -4,6 +4,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import sysconfig
 
 
 def _run_module_help(module: str) -> str:
@@ -59,8 +60,11 @@ def test_installed_provenance_console_scripts_resolve_and_show_help():
         "subsurface-uq-reference-kl-sensitivity",
         "subsurface-uq-release25-gaussian-pce",
     ):
-        executable = shutil.which(command)
-        assert executable is not None, f"installed console script not on PATH: {command}"
+        # Invoking a venv's Python directly need not activate that venv on PATH.
+        # Check its own console scripts so a global installation cannot mask a missing one.
+        scripts = sysconfig.get_path("scripts")
+        executable = shutil.which(command, path=scripts)
+        assert executable is not None, f"missing installed console script in {scripts}: {command}"
         result = subprocess.run(
             [executable, "--help"],
             check=False,

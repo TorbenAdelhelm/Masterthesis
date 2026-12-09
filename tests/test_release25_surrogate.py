@@ -30,3 +30,16 @@ def test_release25_surrogate_delegates_to_verified_adapter_exactly():
     assert adapter.calls == 1
     assert adapter.fixed_seen is fixed
     np.testing.assert_allclose(temperature, np.full((4, 6), 8.0, dtype=np.float32))
+
+
+def test_release25_surrogate_accepts_readonly_native_maps():
+    class Adapter:
+        def predict(self, permeability, fixed_inputs):
+            permeability.mul_(2)
+            return {"temperature": permeability}
+
+    field = np.full((4, 6), 2.e-10, dtype=np.float32)
+    field.setflags(write=False)
+    result = Release25Surrogate(Adapter(), None).predict_temperature(field)
+    np.testing.assert_array_equal(result, np.full_like(field, 4.e-10))
+    np.testing.assert_array_equal(field, np.full_like(field, 2.e-10))

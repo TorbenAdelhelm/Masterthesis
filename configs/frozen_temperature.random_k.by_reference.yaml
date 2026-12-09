@@ -1,0 +1,21 @@
+# Synthetic-trained LGCNN on the selected historical scenario's native grid.
+release25:
+  repo: external/release25-repo/Heat-Plume-Prediction
+  cnn1_dir: models/LGCNN_step1_randomK
+  cnn2_dir: models/LGCNN_step3_randomK
+  prepared_pki_dir: data/reference_cases/{reference_id}/prepared_pki
+  fixed_run_id: RUN_2
+  device: auto
+  cell_size_m: 5.0
+  background_temperature: 10.6
+  # The 5080 velocity network predicts Y along grid rows and X along columns.
+  random_k: true
+qoi:
+  # Native input origins of the real-K and random-K temperature crops are 766 and 166.
+  # These output coordinates select the same physical cells as the real-K configuration.
+  receptors: [[912, 1132], [972, 1132], [901, 1089]]
+  mean_anomaly_roi: [896, 1196, 1056, 1236]
+streamlines:
+  mode: bounded
+  method: RK45
+  max_nfev: 100000

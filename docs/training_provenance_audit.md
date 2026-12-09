@@ -90,7 +90,7 @@ For provenance commands, the documentation deliberately prefers
 console-script name. The module form does not depend on the shell finding a
 newly generated `Scripts/` entry point and is therefore more robust after a
 repository update. Windows paths should be written as quoted forward-slash
-paths such as `"C:/Users/Torbe/..."`.
+paths such as `"D:/datasets/..."`.
 
 Before a long reconstruction run, the CLI can be checked with
 
@@ -109,7 +109,7 @@ Run against the local DaRUS-5065 directory:
 
 ```bash
 python -m subsurface_uq.experiments.historical_realistic_reconstruction \
-  --dataset-root "C:/Users/Torbe/Desktop/MT/Daten/Trainingsdaten/dataset_100hp_giant_real_fixP0_0025" \
+  --dataset-root "data/Trainingsdaten/dataset_100hp_giant_real_fixP0_0025" \
   --parent-hydraulic-conductivity-tif "C:/path/to/Hydraulic_conductivity_20m_resolution.tif" \
   --require-exact-parent-checksum \
   --output-dir run_output/realistic_k/historical_reconstruction

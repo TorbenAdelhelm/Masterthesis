@@ -84,7 +84,7 @@ In Git Bash on Windows, for example:
 
 ```bash
 python -m subsurface_uq.experiments.reference_field_permeability \
-  --dataset-root "C:/Users/Torbe/Desktop/MT/Daten/Trainingsdaten/dataset_100hp_giant_real_fixP0_0025" \
+  --dataset-root "data/Trainingsdaten/dataset_100hp_giant_real_fixP0_0025" \
   --reference-run RUN_1 --permeability-convention historical-training \
   --roi 640 1920 640 1920 --coarsen-factor 8 \
   --residual-std-log10-k 0.05 \
@@ -124,10 +124,10 @@ already be converted and aligned.
 
 ```bash
 python -m subsurface_uq.experiments.reference_field_validation \
-  --dataset-root "C:/Users/Torbe/Desktop/MT/Daten/Trainingsdaten/dataset_100hp_giant_real_fixP0_0025" \
+  --dataset-root "data/Trainingsdaten/dataset_100hp_giant_real_fixP0_0025" \
   --reference-runs RUN_1 RUN_2 RUN_3 \
-  --parent-tif "C:/Users/Torbe/Desktop/MT/Daten/tiffs/originals/Hydraulic_conductivity_20m_resolution.tif" \
-  --measurements "C:/Users/Torbe/Desktop/MT/Daten/Messdaten/kf-Werte München/kf_werte_190201.xlsx" \
+  --parent-tif "data/tiffs/originals/Hydraulic_conductivity_20m_resolution.tif" \
+  --measurements "data/Messdaten/kf-Werte München/kf_werte_190201.xlsx" \
   --residual-stds 0.05 0.1 --n-samples 64 \
   --output-dir run_output/reference_field_validation
 ```

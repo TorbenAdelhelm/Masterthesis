@@ -30,8 +30,11 @@ def _assets(tmp_path):
     return source,config
 
 
-def test_frozen_loader_uses_actual_declared_assets_and_native_grid(tmp_path,monkeypatch):
-    source,_=_assets(tmp_path)
+@pytest.mark.parametrize("random_k", [False, True])
+def test_frozen_loader_uses_actual_declared_assets_and_native_grid(tmp_path,monkeypatch,random_k):
+    source,config=_assets(tmp_path)
+    config["release25"]["random_k"]=random_k
+    source.write_text(yaml.safe_dump(config))
     settings={}
     bundle=SimpleNamespace(info={"Inputs":{"Permeability":{"min":1e-12,"max":1e-8}}})
     class Adapter:
@@ -45,7 +48,10 @@ def test_frozen_loader_uses_actual_declared_assets_and_native_grid(tmp_path,monk
     monkeypatch.setattr(frozen.Release25Runtime,"from_paths",runtime)
     monkeypatch.setattr(frozen,"configure_release25_streamlines",lambda *args,**kwargs:None)
     model=frozen.load_frozen_temperature_model(source,torch_threads=1)
-    assert settings["random_k"] is False
+    assert settings["random_k"] is random_k
+    overridden = frozen.load_frozen_temperature_model(source, torch_threads=1, scenario_random_k=not random_k)
+    assert settings["random_k"] is (not random_k)
+    assert overridden.metadata["release25"]["random_k"] is (not random_k)
     assert settings["run_id"]=="RUN_2"
     assert settings["prepared_pki_dir"]==tmp_path/"prepared"
     assert len(model.metadata["files_sha256"])==10
@@ -59,8 +65,53 @@ def test_frozen_loader_uses_actual_declared_assets_and_native_grid(tmp_path,monk
         model.predict_temperature(field[:7])
 
 
+def test_selected_run_expands_prepared_path_and_reaches_runtime(tmp_path,monkeypatch):
+    source,config=_assets(tmp_path)
+    directory=tmp_path/'cases/RUN_4/prepared_pki'
+    (directory/'Inputs').mkdir(parents=True)
+    (directory/'Inputs/RUN_4.pt').write_bytes(b'matching RUN_4 context')
+    (directory/'info.yaml').write_text(yaml.safe_dump({'CellsNumber':[8,8],'CellsSize':[5.,5.],
+        'reference_pilot_fixed_run':'RUN_4'}))
+    config['release25']['prepared_pki_dir']='cases/{reference_id}/prepared_pki'
+    source.write_text(yaml.safe_dump(config))
+    settings={};bundle=SimpleNamespace(info={'Inputs':{'Permeability':{'min':1e-12,'max':1e-8}}})
+    def runtime(**kwargs):
+        settings.update(kwargs)
+        return SimpleNamespace(adapter=SimpleNamespace(cnn1=bundle,cnn2=bundle),
+                               scenario=SimpleNamespace(shape=(8,8),fixed='RUN_4'))
+    monkeypatch.setattr(frozen.Release25Runtime,'from_paths',runtime)
+    monkeypatch.setattr(frozen,'configure_release25_streamlines',lambda *a,**kw:None)
+    model=frozen.load_frozen_temperature_model(source,torch_threads=1,reference_id='RUN_4')
+    assert settings['run_id']=='RUN_4' and settings['prepared_pki_dir']==directory
+    assert model.metadata['fixed_run_id']=='RUN_4'
+    assert model.surrogate.fixed_inputs=='RUN_4'
+
+
+@pytest.mark.parametrize('selected', ['cpu', 'cuda:0'])
+def test_auto_device_reaches_both_runtime_and_permeability_tensor_wrapper(tmp_path,monkeypatch,selected):
+    source,config=_assets(tmp_path)
+    config['release25']['device']='auto';source.write_text(yaml.safe_dump(config))
+    record={'requested':'auto','selected':selected,'gpu':None,'reason':'test selection'}
+    monkeypatch.setattr(frozen,'select_inference_device',lambda requested:record if requested=='auto' else pytest.fail('wrong device request'))
+    monkeypatch.setattr(frozen,'configure_inference_numerics',lambda actual:{'selected':actual,'dtype':'float32'})
+    bundle=SimpleNamespace(info={'Inputs':{'Permeability':{'min':1e-12,'max':1e-8}}})
+    received={}
+    def runtime(**kwargs):
+        received.update(kwargs)
+        return SimpleNamespace(adapter=SimpleNamespace(cnn1=bundle,cnn2=bundle),
+                               scenario=SimpleNamespace(shape=(8,8),fixed='fixed'))
+    monkeypatch.setattr(frozen.Release25Runtime,'from_paths',runtime)
+    monkeypatch.setattr(frozen,'configure_release25_streamlines',lambda *a,**kw:None)
+    model=frozen.load_frozen_temperature_model(source,torch_threads=1)
+    assert received['device']==selected
+    assert model.surrogate.device==selected
+    assert model.metadata['inference_device']==record
+    assert model.metadata['inference_numerics']['selected']==selected
+    assert model.metadata['release25']['device']=='auto'
+
+
 @pytest.mark.parametrize("section,key,value,reason",[
-    ("release25","random_k",True,"real-K"),
+    ("release25","random_k","false","random_k"),
     ("release25","cell_size_m",20.,"native 5"),
     ("release25","fixed_run_id","../RUN_2","RUN name"),
     ("qoi","receptors",[[True,1]],"integer"),
@@ -77,3 +128,21 @@ def test_frozen_loader_rejects_inconsistent_context_before_model_load(tmp_path,m
     monkeypatch.setattr(frozen.Release25Runtime,"from_paths",forbidden)
     with pytest.raises(ValueError,match=reason):
         frozen.load_frozen_temperature_model(source)
+
+
+def test_prescribed_context_never_opens_prepared_fields(tmp_path, monkeypatch):
+    source, cfg = _assets(tmp_path)
+    cfg["release25"]["prepared_pki_dir"] = "missing-historical-folder"
+    source.write_text(yaml.safe_dump(cfg))
+    monkeypatch.setattr(frozen.Release25Runtime, "from_paths", lambda **kw: pytest.fail("historical map accessed"))
+    bundle=SimpleNamespace(info={"Inputs":{"Permeability":{"min":1e-12,"max":1e-8}}})
+    monkeypatch.setattr(frozen,"load_standard_release25_model",lambda *a,**kw:bundle)
+    monkeypatch.setattr(frozen,"Release25RuntimeAdapter",lambda *a,**kw:SimpleNamespace(cnn1=bundle,cnn2=bundle))
+    monkeypatch.setattr(frozen,"configure_release25_streamlines",lambda *a,**kw:None)
+    conditions=dict(source="fixture prescription",pressure_at_00_pa=700000.,gradient_rc_pa_per_m=[-2.,1.],
+                    pump_cells_rc=[[3,4]])
+    m=frozen.load_frozen_temperature_model(source,reference_id="SITE_1",scenario_shape=(8,8),operating_conditions=conditions)
+    fixed=m.surrogate.fixed_inputs
+    assert fixed.pressure[2,1]==699985.
+    assert fixed.material_id[3,4]==2 and fixed.material_id[0,0]==1
+    assert "prepared_pki_dir" not in m.metadata["paths"] and m.metadata["fixed_run_id"]=="SITE_1"

@@ -99,7 +99,10 @@ class Release25Normalizer:
         for name, stats in section.items():
             if not isinstance(stats, Mapping) or "index" not in stats:
                 raise ValueError(f"invalid normalization metadata for {name!r}")
-            result[int(stats["index"])] = stats
+            index = stats["index"]
+            if type(index) is not int or index < 0 or index in result:
+                raise ValueError(f"invalid or duplicate channel index for {name!r}: {index!r}")
+            result[index] = stats
         return result
 
     @staticmethod
@@ -217,10 +220,24 @@ def load_standard_release25_model(
         )
 
     input_code = str(_hps_value(hps, "inputs"))
-    if role == "cnn1" and len(input_code) != in_channels:
-        raise ValueError(
-            f"CNN1 input code {input_code!r} has {len(input_code)} symbols, expected {in_channels}"
-        )
+    if role == "cnn2" and input_code not in {"ixydkc", "ixydko"}:
+        raise ValueError(f"unexpected Step 3 HPS input code {input_code!r}")
+    # The adapter feeds Step 1 in HPS order and assembles Step 3 in the Step 2 order.
+    # Matching tensor dimensions alone cannot detect swapped channels or velocity axes.
+    symbols = {"Liquid Pressure [Pa]": "p", "Pressure Gradient [-]": "g",
+               "Permeability X [m^2]": "k", "Permeability [m^2]": "k", "Material ID": "i",
+               "Liquid X-Velocity [m_per_y]": "x", "Liquid Y-Velocity [m_per_y]": "y",
+               "Streamlines Faded [-]": "d", "Streamlines Faded Outer [-]": "o",
+               "Temperature [C]": "t", "vx": "x", "vy": "y"}
+    for section, order in (("Inputs", input_code if role == "cnn1" else "ixydko"),
+                           ("Labels", "xy" if role == "cnn1" else "t")):
+        entries = info[section]
+        indices = [entry["index"] for entry in entries.values()]
+        if (any(type(i) is not int for i in indices) or sorted(indices) != list(range(len(entries)))):
+            raise ValueError(f"{role} {section} channel indices must be consecutive and distinct")
+        ordered = sorted(entries, key=lambda key: entries[key]["index"])
+        if [symbols.get(name, name) for name in ordered] != list(order):
+            raise ValueError(f"{role} {section} channel order {ordered} differs from {order!r}")
 
     _install_release25_import_path(release25_repo)
     networks = importlib.import_module("processing.networks.unetVariants")
@@ -366,16 +383,16 @@ class PreparedLGCNNScenario:
         g_idx = index_for("Pressure Gradient [-]", required=False)
         assert i_idx is not None and k_idx is not None and p_idx is not None
 
-        material = physical[i_idx].round()
-        unique = {int(value) for value in torch.unique(material).detach().cpu().tolist()}
-        if not unique.issubset({1, 2}):
+        material = physical[i_idx]
+        if not torch.all((material == 1) | (material == 2)):
             raise ValueError(
-                "prepared Material ID must use release25 convention background=1, "
-                f"heat-pump=2; found {sorted(unique)}"
+                "prepared Material ID must use release25 convention background=1, heat-pump=2"
             )
         permeability = physical[k_idx]
         pressure = physical[p_idx]
         gradient = None if g_idx is None else physical[g_idx]
+        if (not torch.isfinite(physical).all() or not (permeability > 0).all()):
+            raise ValueError("prepared fields must be finite and permeability must be positive in m²")
         for name, value in {
             "material_id": material,
             "permeability": permeability,

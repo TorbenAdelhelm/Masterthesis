@@ -1,0 +1,32 @@
+// Scientific semantics and event wiring; no downloaded arrays are needed.
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const base=path.resolve(__dirname,'../../src/subsurface_uq/visualization');
+const study={background:10.6,study_id:'explorer-test'};
+const nodes=new Map();
+const node=id=>{if(!nodes.has(id))nodes.set(id,{value:'',innerHTML:'',textContent:'',disabled:false,checkValidity:()=>true});return nodes.get(id)};
+const script=fs.readFileSync(path.join(base,'study_explorer.js'),'utf8')+String.raw`
+const assert=require('node:assert/strict');let checks=0;
+const e=explorerState;
+assert.ok(explorerWilson(0,500)[1]>.007);assert.ok(explorerWilson(500,500)[0]<.993);checks++;
+e.qoi='maximum_warming_C';e.limit=.1;e.reference_mode='background';
+assert.equal(explorerEffectiveLimit(explorerQois[1]),Math.fround(.1));
+e.reference_mode='region_mean';assert.equal(explorerEffectiveLimit(explorerQois[1]),.1);checks++;
+e.reference_mode='background';assert.equal(explorerEffectiveLimit(explorerQois[1],{native_dtype:'float64'}),.1);checks++;
+assert.equal(explorerQois.find(q=>q.id==='spatial_sd_C').unit,'°C');checks++;
+const spread={domain:'output',n:500,cell_spread:{mean_cell_sd:2,maximum_cell_sd:3,mean_cell_variance:4,maximum_cell_variance:9},statistics:{mean_warming_C:{sd:0}}};
+assert.match(explorerSpread(spread),/SD of regional mean excess/);assert.match(explorerSpread(spread),/differs/);checks++;
+e.surface='probability';explorerInvalidate();assert.equal(e.surface,'context_mean');assert.equal(explorerResult(),undefined);checks++;
+e.surface='sd';explorerInvalidate();assert.equal(e.surface,'sd');checks++;
+const base={case_id:'c00',domain:'input',design:'balanced-000',summary:{},samples:{}};
+assert.match(explorerDesign(base),/Prospective input measurements/);
+assert.doesNotMatch(explorerDesign(base),/Variance before reading/);checks++;
+base.measurement_plan={probe_cells:100,initial_mean_variance:.1,remaining_mean_variance:[.08],candidates:[{step:1,row:2,column:3,variance_before:.1}]};
+assert.match(explorerDesign(base),/Variance before reading/);assert.equal(base.design,'balanced-000');checks++;
+e.result={cases:[{cluster_result:{clusters:[1]}}]};paintExplorer=()=>{};wireExplorerResults();
+const cutoff=$('explorer-cluster-cutoff');cutoff.value='.7';cutoff.oninput({target:cutoff});
+assert.equal(e.cluster.cutoff,.7);assert.equal(explorerResult().cluster_result,undefined);checks++;
+e.selection={type:'rectangle',vertices:[[0,0],[5,5]]};const key=explorerComparisonKey();
+e.reference_mode='draw_mean';assert.notEqual(key,explorerComparisonKey());checks++;
+console.log('Spatial explorer checks passed: '+checks+' (MC bounds, threshold ties, reference identity, plan lineage and stale cluster invalidation).');
+`;
+vm.runInNewContext(script,{study,require,console,$:node,fmt:(v)=>String(v),document:{querySelectorAll:()=>[]}});
