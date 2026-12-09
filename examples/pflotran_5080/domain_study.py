@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+from itertools import combinations
 import json
 from pathlib import Path
 from statistics import NormalDist
@@ -14,12 +15,16 @@ import numpy as np
 
 if __package__:
     from . import run as runner
+    from . import flow_diagnostics as flow
 else:
     import run as runner
+    import flow_diagnostics as flow
 
 ROOT = Path(__file__).resolve().parents[2] / "run_output/pflotran_5080/domain_study"
 GRIDS = ((128, 96), (160, 128), (192, 160), (256, 224), (384, 320))
 PARENT = (576, 544)  # Keep context outside the largest PFLOTRAN domain for 5080.
+EXTENSION = ((448, 416), PARENT)
+REFERENCE_GRIDS = GRIDS[-2:] + EXTENSION
 # Fitted truncated log10(k) marginal from the 82 RUN_1 patches in the paired pilot.
 BOUNDS = (1.0193679918450561e-11, 5.09683995922528e-9)
 MU, SD = -9.634508325645072, 0.5197386150718087
@@ -78,7 +83,7 @@ def read_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def checked(folder, shape, parent):
+def checked_case(folder, shape, parent):
     """Reject stale, shifted or unrelated cases, even if saved as verified."""
     m = read_json(folder / "run.json")
     cells = runner.pump_cells(shape, "along", SPACING)
@@ -93,8 +98,12 @@ def checked(folder, shape, parent):
     k = runner.saved_permeability(folder, m)
     if not np.array_equal(k, crop(parent, shape)):
         raise ValueError(f"{folder}: permeability does not match the parent crop")
-    _, temperature = runner.checked_snapshot(folder, YEARS, k, cells)
-    return temperature.astype(float, copy=False), m["elapsed_s"]
+    snapshot, temperature = runner.checked_snapshot(folder, YEARS, k, cells)
+    return temperature.astype(float, copy=False), m["elapsed_s"], snapshot
+
+
+def checked(folder, shape, parent):
+    return checked_case(folder, shape, parent)[:2]
 
 
 def plan(args):
@@ -157,7 +166,7 @@ def result_path(directory, task, shape):
     return None
 
 
-def run_task(args, index, task):
+def run_task(args, index, task, grids=None):
     parent = parent_field(args.root, task)
     directory = args.root / "tasks" / str(index)
     directory.mkdir(exist_ok=True)
@@ -165,7 +174,7 @@ def run_task(args, index, task):
     lock.mkdir()  # One writer per realization, including on a Slurm array.
     try:
         # Establish the reference first so partial results can already be compared.
-        for shape in reversed(GRIDS):
+        for shape in reversed(GRIDS if grids is None else grids):
             key = label(shape)
             path = result_path(directory, task, shape)
             if path is not None:
@@ -265,7 +274,7 @@ def summarize(rows, tasks, rmse_limit, max_limit):
     return records
 
 
-def report(args, tasks):
+def check_report_options(args):
     if not 0 < args.rmse_limit < np.inf or not 0 < args.max_limit < np.inf:
         raise ValueError("Both temperature tolerances must be finite and positive")
     if args.plot:
@@ -273,6 +282,9 @@ def report(args, tasks):
             import matplotlib.figure
         except ImportError as exc:
             raise RuntimeError("Install matplotlib for --plot or omit this flag") from exc
+
+
+def report(args, tasks):
     rows, timings, profiles = [], [], []
     dest = Path(tempfile.mkdtemp(dir=args.root, prefix="report-"))
     for index, task in enumerate(tasks):
@@ -321,6 +333,115 @@ def report(args, tasks):
     print("Report:", dest)
 
 
+def reference_report(args, tasks, selected):
+    """Include the original pilot contrasts and every pair in the extended ladder."""
+    dest = Path(tempfile.mkdtemp(dir=args.root, prefix="reference-report-"))
+    rows, runs, summary = [], [], []
+    for index, task in enumerate(tasks[:5]):
+        directory = args.root / "tasks" / str(index)
+        if (directory / "running").exists():
+            if index in selected:
+                raise ValueError(f"Task {index} is running. Retry after it finishes")
+            continue
+        info = dict(task=index, scenario=task["scenario"], draw=task["draw"])
+        parent = parent_field(args.root, task)
+        fields, units = {}, {}
+        grids = GRIDS + EXTENSION if index in selected else GRIDS
+        for shape in grids:
+            path = result_path(directory, task, shape)
+            if path is None:
+                continue
+            t, seconds, snapshot = checked_case(path, shape, parent)
+            data, unit = flow.read_roi(path, snapshot, t, CELL, regions)
+            if unit is None:
+                print(f"Warning: no X/Y velocity datasets in {path}. Velocity metrics unavailable.",
+                      file=sys.stderr)
+            fields[shape], units[shape] = data, unit
+            runs.append(dict(**info, grid=label(shape), solver_s=seconds, path=str(path.resolve()),
+                             parent_sha256=task["sha256"], snapshot=snapshot["snapshot"],
+                             velocity_unit=unit))
+            if args.maps:
+                np.savez_compressed(dest / f"task-{index}-{label(shape)}.npz",
+                                    velocity_unit=unit or "", **data)
+
+        pairs = [(g, GRIDS[-1]) for g in GRIDS[:-1]]
+        if index in selected:
+            pairs.extend((g, ref) for g, ref in combinations(REFERENCE_GRIDS, 2)
+                         if ref in EXTENSION)
+        reference_checks = {}
+        for grid, ref in pairs:
+            if grid not in fields or ref not in fields:
+                continue
+            if units[grid] and units[ref] and units[grid] != units[ref]:
+                raise ValueError(f"Task {index}: cannot compare different velocity units")
+            unit = units[grid] if units[ref] else None
+            metrics, delta = flow.compare(fields[grid], fields[ref])
+            passed = metrics["roi_rmse_C"] < args.rmse_limit and metrics["roi_max_C"] < args.max_limit
+            row = dict(**info, grid=label(grid), reference=label(ref), velocity_unit=unit,
+                       **metrics, temperature_pass=passed)
+            rows.append(row)
+            if grid in REFERENCE_GRIDS[1:]:
+                reference_checks[grid, ref] = passed
+            if args.maps or args.plot:
+                base = dest / f"task-{index}-{label(grid)}-vs-{label(ref)}"
+                if args.maps:
+                    np.savez_compressed(base.with_suffix(".npz"), **delta)
+                if args.plot:
+                    title = (f"{task['scenario']} · {label(grid)} minus {label(ref)} · "
+                             f"pump region at {YEARS} years")
+                    flow.plot(base.with_suffix(".png"), title, delta, unit, CELL, SPACING)
+            if ref in EXTENSION:
+                print(f"{task['scenario']:8} {label(grid)} vs {label(ref)}  "
+                      f"RMSE {metrics['roi_rmse_C']:.5f}  max {metrics['roi_max_C']:.5f} °C")
+        if index in selected:
+            complete = all(g in fields for g in REFERENCE_GRIDS)
+            decision = "pass" if all(reference_checks.values()) else "fail"
+            if not complete or len(reference_checks) != 3:
+                decision = "incomplete"
+            summary.append(dict(**info, temperature_screen=decision,
+                                old_vs_448_pass=reference_checks.get((GRIDS[-1], EXTENSION[0])),
+                                old_vs_576_pass=reference_checks.get((GRIDS[-1], EXTENSION[1])),
+                                larger_pair_pass=reference_checks.get(EXTENSION),
+                                reference_pairs=len(reference_checks), passed=sum(reference_checks.values()),
+                                rmse_limit_C=args.rmse_limit, max_limit_C=args.max_limit,
+                                velocities_complete=all(units.get(g) for g in REFERENCE_GRIDS),
+                                missing_grids=" ".join(label(g) for g in REFERENCE_GRIDS if g not in fields)))
+            print(f"{task['scenario']} 384x320 temperature screen: {decision} "
+                  f"({sum(reference_checks.values())}/3 reference pairs passed)")
+    for name, records in (("comparisons", rows), ("runs", runs), ("summary", summary)):
+        if records:
+            write_csv(dest / (name+".csv"), records)
+    print("Reference report:", dest, flush=True)
+
+
+def validate_reference(args, tasks):
+    """Never regenerate parents or launch a missing pilot or ensemble task."""
+    selected = args.task
+    if len(set(selected)) != len(selected) or any(i not in (2, 4) for i in selected):
+        raise ValueError("Select task 2 (long), 4 (across), or both once each")
+    if len(tasks) < 5 or any(tasks[i]["scenario"] != name or tasks[i]["draw"] != 0
+                             for i, name in ((2, "long"), (4, "across"))):
+        raise ValueError("Expected the original pilot with long and across at tasks 2 and 4")
+    if not args.report_only:
+        # Validate both pilots before spending solver time on either extension.
+        for index in selected:
+            task = tasks[index]
+            parent = parent_field(args.root, task)
+            directory = args.root / "tasks" / str(index)
+            if (directory / "running").exists():
+                raise ValueError(f"Task {index} is running. Retry after it finishes")
+            for shape in REFERENCE_GRIDS:
+                path = result_path(directory, task, shape)
+                if path is not None:
+                    checked(path, shape, parent)
+                elif shape not in EXTENSION:
+                    raise ValueError(f"Missing verified {label(shape)} for pilot task {index}. "
+                                     "Check --root or use --report-only")
+        for index in selected:
+            run_task(args, index, tasks[index], grids=EXTENSION)
+    reference_report(args, tasks, selected)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     subs = parser.add_subparsers(dest="action", required=True)
@@ -334,12 +455,19 @@ def main(argv=None):
     r.add_argument("--task", nargs="+", type=int, required=True)
     r.add_argument("--ipvs", action="store_true")
     r.add_argument("--exe")
-    s = subs.add_parser("report", help="Compare verified cases against the largest grid")
-    s.add_argument("--maps", action="store_true", help="Include aligned field and signed difference arrays")
-    s.add_argument("--plot", action="store_true", help="Render field comparisons as PNGs (matplotlib)")
-    s.add_argument("--rmse-limit", type=float, default=0.05)
-    s.add_argument("--max-limit", type=float, default=0.2)
-    for sub in (p, r, s):
+    v = subs.add_parser("validate-reference", help="Diagnose the pilot and extend long/across to 576x544")
+    v.add_argument("--task", nargs="+", type=int, default=[2, 4], choices=[2, 4],
+                   help="Default: both long (2) and across (4), first draw only")
+    v.add_argument("--report-only", action="store_true", help="Inspect existing outputs without solving")
+    v.add_argument("--ipvs", action="store_true")
+    v.add_argument("--exe")
+    s = subs.add_parser("report", help="Compare verified cases against the largest original grid")
+    for sub in (s, v):
+        sub.add_argument("--maps", action="store_true", help="Save field and difference arrays")
+        sub.add_argument("--plot", action="store_true", help="Render comparisons as PNGs (matplotlib)")
+        sub.add_argument("--rmse-limit", type=float, default=0.05)
+        sub.add_argument("--max-limit", type=float, default=0.2)
+    for sub in (p, r, s, v):
         sub.add_argument("--root", type=Path, default=ROOT)
     args = parser.parse_args(argv)
     try:
@@ -351,7 +479,11 @@ def main(argv=None):
                 data["deck_sha256"] != hashlib.sha256(runner.render_deck(2, YEARS).encode()).hexdigest()):
             raise ValueError("Grids or simulation deck changed since planning")
         tasks = data["tasks"]
-        if args.action == "report":
+        if args.action in ("report", "validate-reference"):
+            check_report_options(args)
+        if args.action == "validate-reference":
+            validate_reference(args, tasks)
+        elif args.action == "report":
             report(args, tasks)
         else:
             if any(i < 0 or i >= len(tasks) for i in args.task):

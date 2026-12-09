@@ -53,6 +53,63 @@ runs. Failed attempts remain on disk. A task writes a `running` directory under
 `tasks/ID/` to prevent concurrent writers. If a node was killed, confirm the
 process is gone before removing just that empty lock directory with `rmdir`.
 
+## Is the 384 × 320 reference large enough?
+
+After the first draw, check the reference before scheduling tasks 5–40. From
+the repository root on an IPVS compute node, keep the existing plan and run
+
+```bash
+python3 examples/pflotran_5080/domain_study.py validate-reference --ipvs --maps
+```
+
+Append `--root PATH` if the pilot used a custom directory. Do not run `plan`
+again. The command checks the verified 256 × 224 and 384 × 320 cases for
+**task 2 (long isotropic)** and **task 4 (long across flow)** before launching
+anything. Each uses its original, hash-checked 576 × 544 permeability field
+for two more grids, 576 × 544 and 448 × 416. This costs at most four new
+solves. The deck, two pumps, 5 m cells and 27.5-year endpoint stay fixed.
+Verified attempts are reused on restart. The original `report` still uses
+384 × 320 as its reference. Tasks 5–40 are untouched.
+
+To diagnose only the available results without launching a solver, run
+
+```bash
+python3 examples/pflotran_5080/domain_study.py validate-reference --report-only --maps
+```
+
+Add `--plot` for PNGs (requires Matplotlib). To split the work across two
+allocations, append `--task 2` or `--task 4` to the compute command. Run the
+report-only command without a task filter after both finish. Each call writes
+a fresh `reference-report-*` directory under the study root.
+
+- **summary.csv** screens 384 × 320 against 448 × 416 and 576 × 544, and
+  checks 448 × 416 against 576 × 544. All three comparisons must meet both
+  original temperature limits (RMSE < 0.05 °C and maximum absolute error
+  < 0.2 °C). Missing grids give `incomplete`. An unstable larger pair means
+  the reference itself is unresolved. Check `larger_pair_pass` separately
+  from `old_vs_448_pass` and `old_vs_576_pass`. Even a pass applies only to these
+  draws and this region. It cannot establish physical accuracy.
+- **comparisons.csv** includes the original comparisons for available pilot
+  tasks 0–4 and all six pairs among the four validation grids for each
+  selected task. All metrics use the same 80 × 64 region at 27.5 years.
+  Inspect the maximum permeability difference, pressure and pressure-gradient
+  errors, vector velocity and speed RMSE, mean and 95th percentile absolute
+  direction error, and temperature errors together. Flow changes with matched
+  permeability indicate sensitivity to the hydraulic solution. They do not
+  by themselves establish the cause of the temperature error.
+- **runs.csv** gives verified source paths, snapshot names, parent hashes,
+  solver timings and velocity units. Gradients use centered differences on
+  the original mesh in Pa/m before cropping, with x along columns and y along
+  rows. Vector RMSE is the square root of the mean squared Euclidean error.
+  Velocity uses the native HDF5 units. Direction errors range from 0 to 180°
+  and exclude cells where either speed is zero. Missing X and Y output yields
+  empty velocity metrics and a warning. A single missing component or
+  inconsistent units stops the comparison.
+- **--maps** saves one compressed NumPy file per grid and one per pair.
+  Component differences are smaller grid minus larger grid. Vector errors
+  and angles are unsigned. The PNGs show permeability, gradient, speed,
+  direction and temperature discrepancies. The two markers are the pumps.
+
 ## Sampling design
 
 | Task IDs for default plan | Scenario | Row length (m) | Column length (m) |
@@ -89,7 +146,7 @@ PFLOTRAN only.
 ## Slurm
 
 Submit from the repository root with the Python environment activated.
-After the pilot, an example array for the remaining tasks is
+Only after reviewing the reference checks, an example array for the remaining tasks is
 
 ```bash
 sbatch --array=5-40%4 --ntasks=1 --cpus-per-task=1 --time=01:00:00 \
