@@ -1,5 +1,8 @@
 # Run the reduced 5080 PFLOTRAN case
 
+For matched simulations across five grid sizes, see the [domain-size study](domains.md).
+It can reuse completed homogeneous cases and run individual realizations on Slurm.
+
 Use Python 3.10+ and a PFLOTRAN installation with TH (thermal hydrology), HDF5 and explicit unstructured grid support. Activate the site's PFLOTRAN and compatible MPI environment first. From the repository root, install the two Python dependencies if needed, then run
 
 ```bash

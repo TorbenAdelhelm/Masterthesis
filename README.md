@@ -9,6 +9,7 @@ LGCNN surrogates, conditional permeability models and tools for comparing predic
 | Goal | Start here | Required inputs |
 | --- | --- | --- |
 | Test a PFLOTRAN installation or run a small pump layout | [PFLOTRAN runner](examples/pflotran_5080/README.md) | NumPy, h5py and an installed solver for execution |
+| Check how far the simulation boundaries must be from two pumps | [Nested domain study](examples/pflotran_5080/domains.md) | NumPy and h5py, PFLOTRAN for new runs |
 | Replay the 5080 archive and fit a paired polynomial chaos expansion | [Paired PCE study](examples/paired_pce_5080/README.md) | 5080 assets and three archived runs, or cached pairs |
 | Compare the 5082 and 5080 temperature predictions | [Checkpoint comparison](docs/random_k_checkpoint_comparison.md) | Both releases and matching operating conditions |
 | Generate fields from measured wells | [Borehole study](docs/workbook_study.md) and [copula example](examples/RUN4_Well_copula/README.md) | Workbook data, with additional local artifacts for the RUN_4 example |

@@ -3,9 +3,12 @@
 ## PFLOTRAN and pump interference
 
 The [runner](../examples/pflotran_5080/README.md) generates two- or three-pump
-layouts and checks the final HDF5 output. The reader was checked against the
-archived 5080 RUN_1 output. The reduced cases still need a real solver run on
-the target machine and a domain-size comparison at fixed physical locations.
+layouts and checks the final HDF5 output. At 27.5 years, the homogeneous IPVS
+case with two pumps 100 m apart gave a pump-region RMSE of 0.003519 °C and
+a maximum difference of 0.009806 °C for 192 × 160 versus 384 × 320 cells.
+Wall times were 27.445 and 243.477 seconds. These are reported measurements
+for one layout. The [domain-size study](../examples/pflotran_5080/domains.md)
+tests smaller domains and sensitivity to heterogeneous permeability.
 
 [check_layouts.py](../examples/paired_pce_5080/check_layouts.py) tests the sensitivity
 of 5080 predictions to crop size and local permeability changes. It replaces the

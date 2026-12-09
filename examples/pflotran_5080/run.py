@@ -103,20 +103,25 @@ def write_case(folder, k, cells, years):
     with h5py.File(folder / "permeability.h5", "w") as f:
         f["Cell Ids"] = np.arange(1, k.size+1, dtype=np.int32)
         f["Permeability"] = k.ravel()
-    regions, sources, strata = [], [], []
     for i, (row, col) in enumerate(cells):
         name = f"heatpump_inject{i}"
         (folder / f"{name}.vs").write_text(f"{1+row*k.shape[1]+col}\n", encoding="ascii", newline="\n")
+    (folder / "pflotran.in").write_text(render_deck(len(cells), years), encoding="ascii", newline="\n")
+
+
+def render_deck(pumps, years):
+    regions, sources, strata = [], [], []
+    for i in range(pumps):
+        name = f"heatpump_inject{i}"
         regions.append(f"REGION {name}\n  FILE {name}.vs\nEND")
         sources.append(f"SOURCE_SINK {name}\n  FLOW_CONDITION injection\n  REGION {name}\nEND")
         strata.append(f"STRATA\n  REGION {name}\n  MATERIAL gravel_inj\nEND")
     template = Template((HERE / "case.in.template").read_text(encoding="ascii"))
-    deck = template.substitute(
+    return template.substitute(
         years=years, snapshots="0.1" if years == 1 else "0.1 1. 5.",
         materials="\n".join(MATERIAL.format(name=n, number=i)
                             for i, n in enumerate(("gravel", "gravel_inj"), 1)),
         pump_regions="\n".join(regions), sources="\n".join(sources), pump_strata="\n".join(strata))
-    (folder / "pflotran.in").write_text(deck, encoding="ascii", newline="\n")
 
 
 def executable(name):
@@ -153,7 +158,7 @@ def command(args):
     return [*prefix, executable(solver), *args.solver_arg]
 
 
-def verify(folder, years, k, cells):
+def checked_snapshot(folder, years, k, cells):
     path = folder / "pflotran.h5"
     if not path.is_file():
         raise ValueError("PFLOTRAN produced no pflotran.h5")
@@ -196,7 +201,11 @@ def verify(folder, years, k, cells):
             raise ValueError("No temperature increase after injection")
         return {"snapshot": matches[0], "permeability_datasets": names,
                 "temperature_min_C": float(temperature.min()),
-                "temperature_max_C": float(temperature.max())}
+                "temperature_max_C": float(temperature.max())}, temperature
+
+
+def verify(folder, years, k, cells):
+    return checked_snapshot(folder, years, k, cells)[0]
 
 
 def finish_verification(folder, metadata, k):
@@ -214,11 +223,7 @@ def finish_verification(folder, metadata, k):
           f"Peak {metrics['temperature_max_C']:.4f} C. Output: {folder / 'pflotran.h5'}")
 
 
-def recheck(folder):
-    """Validate a completed launch using its saved inputs, without running PFLOTRAN."""
-    metadata = json.loads((folder / "run.json").read_text(encoding="utf-8"))
-    if metadata.get("returncode") != 0 or metadata.get("status") not in ("failed", "verified"):
-        raise ValueError("Rechecking requires a completed solver run with exit code zero")
+def saved_permeability(folder, metadata):
     shape = tuple(metadata["shape_rc"])
     with h5py.File(folder / "permeability.h5", "r") as f:
         k = f["Permeability"][:].reshape(shape)
@@ -226,7 +231,15 @@ def recheck(folder):
             raise ValueError("Unexpected cell ordering in permeability.h5")
     if hashlib.sha256(k.tobytes()).hexdigest() != metadata["permeability_sha256"]:
         raise ValueError("Saved permeability does not match the recorded input hash")
-    finish_verification(folder, metadata, k)
+    return k
+
+
+def recheck(folder):
+    """Validate a completed launch using its saved inputs, without running PFLOTRAN."""
+    metadata = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+    if metadata.get("returncode") != 0 or metadata.get("status") not in ("failed", "verified"):
+        raise ValueError("Rechecking requires a completed solver run with exit code zero")
+    finish_verification(folder, metadata, saved_permeability(folder, metadata))
 
 
 def main(argv=None):
