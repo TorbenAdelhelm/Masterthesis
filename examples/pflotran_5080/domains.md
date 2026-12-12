@@ -1,12 +1,89 @@
 # Selecting a PFLOTRAN domain for the two-pump study
 
-Compare the same 27.5-year experiment on five centered domains. Cell size stays
-at 5 m. Increasing the domain moves the boundaries while keeping both injection
-cells and the regional pressure datum fixed. This tests sensitivity to domain
-extent. Grid discretization, time integration and the physical accuracy of the
-largest domain require separate checks.
+Keep the cell size at 5 m and move the boundaries while holding both injection
+cells and the regional pressure datum fixed. Every comparison uses the same
+27.5-year endpoint. This tests sensitivity to domain extent. Grid discretization,
+time integration and the physical accuracy of the largest domain require separate checks.
 
-## First run
+## Paired validation
+
+Use **448 × 416** as the candidate and **576 × 544** as the largest feasible
+reference. Both simulations use the same permeability realization, with a
+centered crop for the candidate, and two pumps 100 m apart along the nominal
+flow. The comparison covers the same 80 × 64 cells around the pumps in both
+runs. The larger domain remains a provisional reference.
+
+Keep the existing `plan.json` and `fields/` under
+`run_output/pflotran_5080/domain_study`. Use the same `--root PATH` on each
+command for a custom study directory. Recreating fields from seeds on another
+platform can change the last few digits and invalidate their hashes. Keep the
+original arrays. From the repository root with the Python environment
+activated, first check the plan without launching PFLOTRAN.
+
+```bash
+python3 examples/pflotran_5080/domain_study.py validate-pairs --dry-run
+```
+
+With no previous paired runs, expect **12 pairs and 24 launches**. Run the
+following on an IPVS compute node with enough time for all remaining pairs,
+or use the [Slurm array](#slurm) to split the work.
+
+```bash
+python3 examples/pflotran_5080/domain_study.py validate-pairs --ipvs --maps --zip
+```
+
+| Scenario | Task IDs for draws 1, 2, 3 |
+| --- | --- |
+| Short isotropic | 5, 9, 13 |
+| Long isotropic | 6, 10, 14 |
+| Long along flow | 7, 11, 15 |
+| Long across flow | 8, 12, 16 |
+
+Draw 0 informed the grid choice and is excluded from the validation. The
+command only runs the two grids above. It needs no pilot output directories.
+Skip the remaining five-grid sweep. The original `run` and `report`
+subcommands still use the five smaller grids.
+
+- Repeat the command to resume. It checks all selected parent hashes and
+  existing verified runs before solving. Each task runs 576 × 544 first.
+  A failed attempt is retained. For a single pair append `--task 5`.
+- With no existing plan, create one once with
+  `python3 examples/pflotran_5080/domain_study.py plan --draws 4` in a fresh
+  study directory. Four draws per scenario are sufficient, including draw 0.
+- To inspect partial results or rebuild the archive without a solver, run
+
+```bash
+python3 examples/pflotran_5080/domain_study.py validate-pairs --report-only --maps --zip
+```
+
+Every report covers all 12 pairs and gets a new `pairs-report-*` directory.
+`--zip` prints the path to a ZIP of just that report. It excludes the raw HDF5
+files and previous reports. `--maps` includes the aligned fields and signed
+candidate-minus-reference differences as compressed NumPy arrays. Add
+`--plot` for PNGs if Matplotlib is installed.
+
+- **summary.csv** gives counts and worst errors by scenario and overall. A
+  temperature pass requires every pair to have RMSE < 0.05 °C **and**
+  maximum absolute error < 0.2 °C. Missing or active pairs give `incomplete`.
+  Check the failed count even while incomplete. `--rmse-limit` and
+  `--max-limit` override the tolerances. The command can finish successfully
+  even if the temperature screen fails.
+- **comparisons.csv** also records pressure, gradient and velocity errors.
+  Relative vector RMSE divides the RMS vector error by the reference RMS
+  magnitude, in percent. Missing velocity data or zero reference magnitude
+  leaves the corresponding relative metric blank.
+- Check **plume extent and location** separately. Suffixes `05` and `10`
+  refer to temperatures strictly above 11.1 °C and 11.6 °C. Compare the
+  areas in m², signed change relative to the reference, area above threshold
+  in exactly one run, and intersection over union (IoU). Undefined ratios
+  are blank. A temperature pass can coexist with a large plume-area change.
+  Three draws per scenario cannot establish a rare-event bound.
+- **status.csv** lists all tasks and missing grids. **runs.csv** lists verified
+  source paths, snapshot names, units and timings. **comparisons.csv** and
+  **runs.csv** appear when there are corresponding rows. **study.json**
+  records the geometry, tolerances, seeds, correlation lengths and hashes.
+
+## Original five-grid pilot
 
 From the repository root, use Python 3.10+ with NumPy and h5py. Planning creates
 the inputs and records a task list. No solver or network access is needed.
@@ -40,7 +117,7 @@ python3 "$study" report
 ```
 
 Then run one realization of each heterogeneous scenario. This launches 20
-simulations on a fresh plan. Inspect the results before starting the other 36 tasks.
+simulations on a fresh plan. Inspect the results before extending the reference.
 
 ```bash
 python3 "$study" run --ipvs --task 1 2 3 4
@@ -55,8 +132,8 @@ process is gone before removing just that empty lock directory with `rmdir`.
 
 ## Is the 384 × 320 reference large enough?
 
-After the first draw, check the reference before scheduling tasks 5–40. From
-the repository root on an IPVS compute node, keep the existing plan and run
+To reproduce the reference check after the first draw, keep the existing
+plan and run this from the repository root on an IPVS compute node.
 
 ```bash
 python3 examples/pflotran_5080/domain_study.py validate-reference --ipvs --maps
@@ -145,21 +222,24 @@ PFLOTRAN only.
 
 ## Slurm
 
-Submit from the repository root with the Python environment activated.
-Only after reviewing the reference checks, an example array for the remaining tasks is
+Submit the paired validation from the repository root with the Python
+environment activated. Each array task runs one pair sequentially. This
+example allows four pairs at once and four hours per pair. Adjust the wall
+time, concurrency, partition and account to the allocation.
 
 ```bash
-sbatch --array=5-40%4 --ntasks=1 --cpus-per-task=1 --time=01:00:00 \
+sbatch --array=5-16%4 --ntasks=1 --cpus-per-task=1 --time=04:00:00 \
   --wrap='export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
-python3 examples/pflotran_5080/domain_study.py run --ipvs --task "$SLURM_ARRAY_TASK_ID"'
+python3 examples/pflotran_5080/domain_study.py validate-pairs --ipvs --run-only --task "$SLURM_ARRAY_TASK_ID"'
 ```
 
-Choose the partition, account, concurrency and wall time for the allocation.
-Every array task runs its five domains sequentially on one process. Use IDs
-1–40 if the heterogeneous pilot was skipped. The default plan has 205 total
-simulations, or 202 new launches with three reused homogeneous runs.
+After the array finishes, collect one report.
 
-## Reading the report
+```bash
+python3 examples/pflotran_5080/domain_study.py validate-pairs --report-only --maps --zip
+```
+
+## Reading the original five-grid report
 
 Run `python3 examples/pflotran_5080/domain_study.py report` whenever needed.
 Each call creates a new report directory. Active tasks are skipped. Missing

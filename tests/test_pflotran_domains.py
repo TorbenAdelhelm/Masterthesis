@@ -2,6 +2,7 @@
 import csv
 import json
 import sys
+import zipfile
 
 import h5py
 import numpy as np
@@ -230,3 +231,127 @@ def test_flow_metrics_wrap_angles_and_exclude_stagnation():
         study.flow.velocity_names(["Liquid X-Velocity [m_per_y]"])
     with pytest.raises(ValueError, match="units"):
         study.flow.velocity_names(["Liquid X-Velocity [m_per_y]", "Liquid Y-Velocity [m_per_s]"])
+
+
+@pytest.fixture
+def paired_plan(tmp_path, monkeypatch):
+    # Distinct and deterministic parents. The Gaussian sampler has its own test.
+    def field(scales, seed):
+        return np.full(study.PARENT, (100+4*seed[1]+seed[2])*1.e-12)
+
+    monkeypatch.setattr(study, "permeability", field)
+    root = tmp_path / "study"
+    assert study.main(["plan", "--root", str(root), "--draws", "4"]) == 0
+    return root
+
+
+def test_paired_validation_checks_all_inputs_before_launch(paired_plan, solver):
+    root = paired_plan
+    args = ["validate-pairs", "--root", str(root)]
+    plan = study.read_json(root/"plan.json")
+    with pytest.raises(ValueError, match="at least four draws"):
+        study.pair_tasks(dict(plan, tasks=plan["tasks"][:-1]))
+    for key in ("seed", "sha256", "lengths_rc_m", "scenario"):
+        tasks = list(plan["tasks"])
+        tasks[16] = dict(tasks[16], **{key: tasks[5][key]})
+        with pytest.raises(ValueError, match="task 16"):
+            study.pair_tasks(dict(plan, tasks=tasks))
+    for options in (["--task", "4"], ["--task", "17"], ["--dry-run", "--zip"],
+                    ["--report-only", "--task", "5"], ["--run-only", "--maps"]):
+        with pytest.raises(SystemExit):
+            study.main([*args, *options])
+    assert study.main([*args, "--task", "5", "5"]) == 1
+    # Corruption in the last draw must stop even the first launch.
+    np.save(root/plan["tasks"][16]["field"], np.ones(study.PARENT))
+    assert study.main(args) == 1
+    assert not solver and not any((root/"tasks").iterdir())
+
+
+def test_paired_validation_resume_reports_and_zip(paired_plan, solver, capsys):
+    root = paired_plan
+    original = (root/"plan.json").read_bytes()
+    args = ["validate-pairs", "--root", str(root)]
+    assert study.main([*args, "--dry-run"]) == 0
+    assert "12 pairs selected, 24 PFLOTRAN launches needed" in capsys.readouterr().out
+    assert not solver and not any((root/"tasks").iterdir())
+    assert study.main([*args, "--run-only", "--ipvs", "--exe", sys.executable, "--task", "5"]) == 0
+    assert len(solver) == 2 and not list(root.glob("pairs-report-*"))
+    lock = root/"tasks/6/running"
+    lock.mkdir(parents=True)
+    assert study.main(args) == 1
+    assert study.main([*args, "--report-only"]) == 0
+    partial, = root.glob("pairs-report-*")
+    assert len(solver) == 2
+    assert len(read_rows(partial/"comparisons.csv")) == 1
+    states = read_rows(partial/"status.csv")
+    assert len(states) == 12 and states[1]["state"] == "running"
+    assert states[2]["missing_grids"] == "448x416 576x544"
+    assert {s["temperature_screen"] for s in read_rows(partial/"summary.csv")} == {"incomplete"}
+    lock.rmdir()
+    assert study.main([*args, "--maps", "--zip"]) == 0
+    assert [(p.parent.name, p.name) for p in solver] == [
+        (str(i), grid+"-000") for i in range(5, 17) for grid in ("576x544", "448x416")]
+    assert (root/"plan.json").read_bytes() == original
+    archive, = root.glob("pairs-report-*.zip")
+    report = archive.with_suffix("")
+    with zipfile.ZipFile(archive) as z:
+        assert {n for n in z.namelist() if not n.endswith("/")} == {
+            report.name+"/"+p.name for p in report.iterdir()}
+        assert len([n for n in z.namelist() if n.endswith(".npz")]) == 36
+        assert not any(n.endswith(".h5") for n in z.namelist())
+    settings = study.read_json(report/"study.json")
+    assert set(settings["tasks"]) == {str(i) for i in range(5, 17)}
+    assert settings["plan_numpy"] == json.loads(original)["numpy"]
+    assert len(read_rows(report/"runs.csv")) == 24
+    rows = read_rows(report/"comparisons.csv")
+    assert len(rows) == 12
+    assert {(r["scenario"], int(r["draw"])) for r in rows} == {
+        (s, d) for s in ("short", "long", "along", "across") for d in (1, 2, 3)}
+    assert all(r["grid"] == "448x416" and r["reference"] == "576x544" for r in rows)
+    assert all(float(r["relative_velocity_rmse_pct"]) == 0 and
+               float(r["disagreement_05_m2"]) == 0 for r in rows)
+    summary = read_rows(report/"summary.csv")
+    assert [int(r["passed"]) for r in summary] == [3, 3, 3, 3, 12]
+    assert all(s["temperature_screen"] == "pass" for s in summary)
+    with np.load(report/"task-16-448x416-vs-576x544.npz") as a:
+        assert a["temperature_C"].shape == (80, 64) and not a["temperature_C"].any()
+
+    # One failure invalidates its scenario and the overall temperature screen.
+    with h5py.File(root/"tasks/8/448x416-000/pflotran.h5", "r+") as h:
+        group = next(iter(h.values()))
+        group["Temperature [C]"][...] += .3
+    assert study.main(args) == 0
+    assert len(solver) == 24
+    changed, = set(root.glob("pairs-report-*")) - {report, partial, archive}
+    summary = read_rows(changed/"summary.csv")
+    assert [s["scenario"] for s in summary if s["temperature_screen"] == "fail"] == ["across", "all"]
+    assert summary[-1]["failed"] == "1"
+    assert float(summary[-1]["worst_roi_max_C"]) == pytest.approx(.3)
+
+
+def test_plume_disagreement_and_relative_errors():
+    a = np.array([11.2, 11.1, 11.2, 11.6])
+    b = np.array([11.2, 11.2, 10.6, 11.6])
+    metrics = study.flow.plume_metrics(a, b, 5, 10.6)
+    assert metrics["area_05_m2"] == metrics["ref_area_05_m2"] == 75
+    assert metrics["area_change_05_pct"] == 0
+    assert metrics["disagreement_05_m2"] == 50 and metrics["iou_05"] == .5
+    assert metrics["area_change_10_pct"] is None and metrics["iou_10"] is None
+    b[0] = 10.6
+    assert study.flow.plume_metrics(a, b, 5, 10.6)["area_change_05_pct"] == 50
+    assert study.flow.relative_rmse_pct(np.array([0, 5]), np.array([6, 8])) == pytest.approx(50)
+    assert study.flow.relative_rmse_pct(a, np.zeros_like(b)) is None
+
+
+def test_resume_single_grid_after_failed_attempt(paired_plan, solver):
+    args = ["validate-pairs", "--root", str(paired_plan), "--task", "6", "--run-only"]
+    # Preserve a lone reference and a failed attempt even if other folders were removed.
+    path = paired_plan/"tasks/6/448x416-001"
+    path.mkdir(parents=True)
+    (path/"run.json").write_text('{"status":"failed"}')
+    assert study.main(args) == 0
+    assert [p.name for p in solver] == ["576x544-000", "448x416-000"]
+    assert study.read_json(path/"run.json")["status"] == "failed"
+    (solver[-1]/"run.json").write_text('{"status":"failed"}')
+    assert study.main(args) == 0
+    assert len(solver) == 3 and solver[-1].name == "448x416-002"

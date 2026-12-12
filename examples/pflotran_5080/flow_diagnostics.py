@@ -56,6 +56,27 @@ def rmse(a):
     return float(np.sqrt(np.mean(np.square(a))))
 
 
+def relative_rmse_pct(error, reference):
+    scale = rmse(reference)
+    return 100 * rmse(error) / scale if scale else None
+
+
+def plume_metrics(t, reference, cell_m, background):
+    """Area and spatial agreement use the same set of cells in both runs."""
+    result = {}
+    for anomaly, tag in ((0.5, "05"), (1., "10")):
+        a = t > background + anomaly
+        b = reference > background + anomaly
+        count, target = int(a.sum()), int(b.sum())
+        union = int((a | b).sum())
+        result[f"area_{tag}_m2"] = count * cell_m**2
+        result[f"ref_area_{tag}_m2"] = target * cell_m**2
+        result[f"area_change_{tag}_pct"] = 100 * (count - target) / target if target else None
+        result[f"disagreement_{tag}_m2"] = int((a ^ b).sum()) * cell_m**2
+        result[f"iou_{tag}"] = int((a & b).sum()) / union if union else None
+    return result
+
+
 def compare(a, b):
     """Candidate minus reference. Angles are undefined at stagnation points."""
     delta = {key: a[key] - b[key] for key in a.keys() & b.keys()}
@@ -66,9 +87,11 @@ def compare(a, b):
         dp_dx_rmse_Pa_m=rmse(delta["dp_dx_Pa_m"]),
         dp_dy_rmse_Pa_m=rmse(delta["dp_dy_Pa_m"]),
         gradient_vector_rmse_Pa_m=rmse(delta["gradient_error_Pa_m"]),
+        relative_gradient_rmse_pct=relative_rmse_pct(
+            delta["gradient_error_Pa_m"], np.hypot(b["dp_dx_Pa_m"], b["dp_dy_Pa_m"])),
         roi_rmse_C=rmse(delta["temperature_C"]),
         roi_max_C=float(np.abs(delta["temperature_C"]).max()),
-        velocity_vector_rmse=None, speed_rmse=None, direction_cells=0,
+        velocity_vector_rmse=None, relative_velocity_rmse_pct=None, speed_rmse=None, direction_cells=0,
         direction_mae_deg=None, direction_p95_deg=None)
     if "speed" in delta:
         delta["velocity_error"] = np.hypot(delta["vx"], delta["vy"])
@@ -79,6 +102,7 @@ def compare(a, b):
         angles[~valid] = np.nan
         delta["angle_deg"] = angles
         metrics.update(velocity_vector_rmse=rmse(delta["velocity_error"]),
+                       relative_velocity_rmse_pct=relative_rmse_pct(delta["velocity_error"], b["speed"]),
                        speed_rmse=rmse(delta["speed"]), direction_cells=int(valid.sum()))
         if valid.any():
             metrics.update(direction_mae_deg=float(angles[valid].mean()),
