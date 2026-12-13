@@ -104,7 +104,7 @@ def prescribed_fixed_fields(conditions, shape, spacing, device):
 
 def load_frozen_temperature_model(path, *, asset_root=None, torch_threads=8, reference_id=None,
                                   operating_conditions=None, scenario_shape=None, prepared_pki_dir=None,
-                                  scenario_random_k=None):
+                                  scenario_random_k=None, inference_device=None):
     """Load actual checkpoints and fixed inputs; hash the evaluated context.
 
     Assets resolve relative to ``asset_root`` or the model YAML's directory.
@@ -225,6 +225,8 @@ def load_frozen_temperature_model(path, *, asset_root=None, torch_threads=8, ref
                 "torch_threads": _integer(torch_threads, "torch_threads", 1),
                 "uncertainty": "permeability input only; model weights and pressure/material/sources fixed",
                 "input_law": "supplied by the conditional FFT study; model YAML grf/sampling blocks ignored"}
+    if inference_device is not None:
+        release["device"] = inference_device
     device = select_inference_device(release.get("device", "cpu"))
     metadata["inference_device"] = device
     metadata["inference_numerics"] = configure_inference_numerics(device["selected"])

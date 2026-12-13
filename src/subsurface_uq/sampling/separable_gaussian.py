@@ -6,7 +6,16 @@ import numpy as np
 
 def gaussian_factor(n, spacing, length, tolerance):
     """Pivoted Cholesky with a uniform residual-diagonal bound on all grid cells."""
-    coord=np.arange(n)*spacing
+    return gaussian_factor_at(np.arange(n)*spacing, length, tolerance)
+
+
+def gaussian_factor_at(coord, length, tolerance):
+    """Include irregular exterior well coordinates without extending the entire grid."""
+    coord = np.asarray(coord, dtype=float)
+    if (coord.ndim != 1 or not coord.size or not np.isfinite(coord).all()
+            or not 0 < length < np.inf or not 0 < tolerance < 1):
+        raise ValueError("Expected finite coordinates, positive length and tolerance in (0,1)")
+    n = len(coord)
     diag=np.ones(n)
     columns=[]
     for _ in range(n):

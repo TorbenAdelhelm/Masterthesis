@@ -24,7 +24,7 @@ PUMPS = domain.runner.pump_cells(SHAPE, "along", domain.SPACING)
 CONFIG = ROOT/"configs/frozen_temperature.random_k.by_reference.yaml"
 
 
-def fit_site(manifest):
+def site_data(manifest):
     """Match the original registered RUN_4 well cells, including exterior wells."""
     wells = np.asarray(manifest["cells_rc"])
     obs = np.asarray(manifest["logs"], float)
@@ -32,7 +32,11 @@ def fit_site(manifest):
             or np.any(wells < 0) or np.any(wells >= SIZE) or len(np.unique(wells, axis=0)) != 55):
         raise ValueError("Expected 55 unique registered RUN_4 wells on the 2560 by 2560 grid")
     axes = [(np.arange(n) + (SIZE-n)//2)*domain.CELL for n in SHAPE]
-    return BoundedKL.fit(*axes, wells*domain.CELL, obs)
+    return (*axes, wells*domain.CELL, obs)
+
+
+def fit_site(manifest):
+    return BoundedKL.fit(*site_data(manifest))
 
 
 def aligned_roi(t, velocity_shape):
@@ -48,13 +52,13 @@ def aligned_roi(t, velocity_shape):
     return roi.copy()
 
 
-def frozen_predictor(assets, threads):
+def frozen_predictor(assets, threads, *, device=None, full_output=False):
     from subsurface_uq.surrogates.frozen_temperature import load_frozen_temperature_model
     from subsurface_uq.surrogates.release25_runtime import Release25FixedFields
     import torch
 
     model = load_frozen_temperature_model(
-        CONFIG, asset_root=assets, reference_id="RUN_4", torch_threads=threads,
+        CONFIG, asset_root=assets, reference_id="RUN_4", torch_threads=threads, inference_device=device,
         prepared_pki_dir=assets/"data/synthetic_release/prepared_temperature")
     # Keep only the prepared time-zero regional pressure, replace all pumps and k.
     p = model.surrogate.fixed_inputs.pressure.cpu().numpy()
@@ -69,7 +73,12 @@ def frozen_predictor(assets, threads):
 
     def predict(k):
         t = model.surrogate.predict_temperature(k)
-        return aligned_roi(t, model.surrogate.adapter.last_velocity_shape)
+        roi = aligned_roi(t, model.surrogate.adapter.last_velocity_shape)
+        if full_output:
+            if not np.isfinite(t).all():
+                raise ValueError("Nonfinite 5080 prediction outside the original ROI")
+            return t, model.normalization_diagnostics(k)
+        return roi
 
     meta = model.metadata
     return predict, dict(files_sha256=meta["files_sha256"], device=meta["inference_device"],

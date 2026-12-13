@@ -4,6 +4,10 @@ The pilot estimates temperature uncertainty for a local region downstream of a p
 
 For repeated draws at the same two-pump site, use the [conditional KL dimension study](conditional_kl.md).
 
+For conditional Gaussian fields with different correlation lengths and orientations,
+use the [Gaussian covariance study](gaussian_study.md). It checks inputs against
+archived Perlin patches and runs the frozen 5080 checkpoints with automatic CUDA selection.
+
 For weighted temperature maps, plume-area and peak distributions, sensitivity and a PCE benchmark, use the [standalone permeability UQ report](permeability_uq.md). The direct estimate requires only the cached sample package.
 
 To compare two learned field representations, a latent map and kernel ridge regression, see the [paired autoencoder workflow](latent_bridge.md). It uses the two existing caches and runs without a simulator.
