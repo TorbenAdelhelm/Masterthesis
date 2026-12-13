@@ -2,6 +2,8 @@
 
 The pilot estimates temperature uncertainty for a local region downstream of a pump. It uses three archived PFLOTRAN simulations of Perlin permeability with different pump layouts. This allows a check on other runs. It cannot isolate the effect of repeatedly changing permeability at one fixed site.
 
+For repeated draws at the same two-pump site, use the [conditional KL dimension study](conditional_kl.md).
+
 ## Run from the repository root
 
 Install the project with the geostat extras. The commands below assume an activated Python environment. The full replay needs the 5080 checkpoint assets specified by `configs/frozen_temperature.random_k.by_reference.yaml`, the matching `data/synthetic_release/prepared_temperature` inputs and the raw dataset. The dataset is read in place. No PFLOTRAN installation is needed.
