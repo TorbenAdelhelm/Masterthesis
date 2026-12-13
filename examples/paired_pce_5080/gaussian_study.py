@@ -69,10 +69,11 @@ def load_assets(args):
     if missing:
         raise FileNotFoundError("Missing private 5080 inputs. Use --asset-root with the extracted "
                                 "Gaussian_5080_assets directory. Missing:\n" + "\n".join(missing))
-    site = kl.site_data(json.loads(manifest.read_text(encoding="utf-8")))
+    site = kl.site_data(json.loads(manifest.read_text(encoding="utf-8")), args.sampling)
     predict, model = None, {}
     if not args.screen_only:
-        predict, model = kl.frozen_predictor(assets, args.threads, device=args.device, full_output=True)
+        predict, model = kl.frozen_predictor(assets, args.threads, device=args.device,
+                                             full_output=True, grid=args.grid)
         model["files_sha256"] = sorted(model["files_sha256"].values())
     ref = PreparedLGCNNScenario.from_prepared_pki(prepared, "RUN_1")
     reference = metrics.reference_patches(ref.original_permeability.cpu().numpy())
@@ -85,10 +86,13 @@ def load_assets(args):
 
 
 def plan_run(out, args, model, cases):
-    plan = dict(schema=1, screen_only=args.screen_only, seed=args.seed, draws=args.draws, cases=cases, model=model,
+    grid = args.grid
+    plan = dict(schema=2, screen_only=args.screen_only, seed=args.seed, draws=args.draws, cases=cases, model=model,
                 threads=args.threads, numpy=np.__version__, cell_m=metrics.CELL, years=kl.domain.YEARS,
-                shape_rc=kl.SHAPE, native_output_rc=metrics.FULL, output_origin_rc=(166, 166),
-                pumps_parent_rc=kl.PUMPS, wells=55, bounds_m2=kl.BOUNDS, noise_sd_log10=kl.NOISE_SD,
+                shape_rc=grid.shape, native_output_rc=grid.output, output_origin_rc=(166, 166),
+                input_origin_global_rc=grid.origin, sampling_shape_rc=args.sampling.shape,
+                sampling_origin_global_rc=args.sampling.origin, pumps_output_rc=grid.output_pumps,
+                pumps_parent_rc=grid.pumps, wells=55, bounds_m2=kl.BOUNDS, noise_sd_log10=kl.NOISE_SD,
                 thresholds_C=metrics.LIMITS, kernel="Gaussian exp(-0.5*((dr/row_m)^2+(dc/col_m)^2))")
     # Include inference and sampling code to prevent mixing runs after an implementation change.
     from subsurface_uq.sampling import bounded_kl, separable_gaussian, training_compatibility
@@ -119,7 +123,7 @@ def stream(case, seed, index):
 
 def screen(out, site, cases, reference, args):
     rows = []
-    r, c = kl.PUMPS[0]
+    r, c = args.sampling.pumps[0]
     window = (slice(r-8, r+72), slice(c-32, c+32))
     for case in cases:
         sampler = ConditionalGaussian(*site, lengths_m=(case["row_m"], case["col_m"]))
@@ -133,15 +137,16 @@ def screen(out, site, cases, reference, args):
     print("Input comparison", out/"screen.csv", flush=True)
 
 
-def infer(folder, case, sampler, predict, draws, seed, study_hash):
+def infer(folder, case, sampler, predict, draws, seed, study_hash, grid, sampling):
     """Atomically checkpoint disjoint chunks. Every draw has its own stable random stream."""
     store = folder/"draws"
     store.mkdir(parents=True, exist_ok=True)
-    k = np.empty((draws, *metrics.FULL), dtype=np.float32)
+    k = np.empty((draws, *grid.output), dtype=np.float32)
     t = np.empty_like(k)
     logw = np.empty(draws)
     bounds = np.empty((draws, 2, 2))
-    window = tuple(slice(166, 166+n) for n in metrics.FULL)
+    crop = grid.window_in(sampling)
+    window = tuple(slice(166, 166+n) for n in grid.output)
     start = time.monotonic()
     for lo in range(0, draws, CHUNK):
         hi = min(draws, lo+CHUNK)
@@ -154,15 +159,17 @@ def infer(folder, case, sampler, predict, draws, seed, study_hash):
                 k[lo:hi], t[lo:hi] = rec["permeability_m2"], rec["temperature_C"]
                 logw[lo:hi], bounds[lo:hi] = rec["log_weight"], rec["outside"]
             continue
-        digests = []
+        digests, source_hashes = [], []
         for i in range(lo, hi):
-            field, logw[i] = sampler.draw(stream(case, seed, i))
+            source, logw[i] = sampler.draw(stream(case, seed, i))
+            source_hashes.append(kl.domain.digest(source))
+            field = np.ascontiguousarray(source[crop])
             digests.append(kl.domain.digest(field))
             k[i] = field[window]
             with (folder/"inference.log").open("a", encoding="utf-8") as log:
                 with contextlib.redirect_stderr(log):
                     pred, diag = predict(field)
-            if pred.shape != metrics.FULL:
+            if pred.shape != grid.output:
                 raise ValueError(f"Unexpected temperature shape {pred.shape}")
             t[i] = pred
             bounds[i] = [[diag[stage]["fraction_below"], diag[stage]["fraction_above"]]
@@ -171,7 +178,8 @@ def infer(folder, case, sampler, predict, draws, seed, study_hash):
         with tmp.open("wb") as handle:
             np.savez_compressed(handle, study=study_hash, case=case["name"], index=np.arange(lo, hi),
                                 permeability_m2=k[lo:hi], temperature_C=t[lo:hi],
-                                log_weight=logw[lo:hi], outside=bounds[lo:hi], parent_sha256=digests)
+                                log_weight=logw[lo:hi], outside=bounds[lo:hi], parent_sha256=digests,
+                                sampling_sha256=source_hashes)
         tmp.replace(chunk)
         print(f"  {hi}/{draws} fields, {time.monotonic()-start:.1f} s this session", flush=True)
     if (not np.isfinite(k).all() or k.min() <= 0 or not np.isfinite(t).all()
@@ -180,11 +188,12 @@ def infer(folder, case, sampler, predict, draws, seed, study_hash):
     return k, t, softmax(logw), bounds
 
 
-def summarize(folder, case, sampler, k, t, w, bounds, reference):
-    report, maps, samples, comparison, response, convergence = metrics.analyze(k, t, w, reference)
+def summarize(folder, case, sampler, k, t, w, bounds, reference, grid):
+    report, maps, samples, comparison, response, convergence = metrics.analyze(k, t, w, reference, grid)
     ess = float(1/(w @ w))
     outside = np.einsum("i,ijk->jk", w, bounds)
-    report.update(case=case, draws=len(w), ess=ess, max_weight=float(w.max()), low_ess=ess < .5*len(w),
+    report.update(case=case, shape_rc=grid.shape, native_output_rc=grid.output,
+                  draws=len(w), ess=ess, max_weight=float(w.max()), low_ess=ess < .5*len(w),
                   ranks=sampler.ranks, covariance_error_bound=sampler.covariance_error_bound,
                   cnn1_below=outside[0, 0], cnn1_above=outside[0, 1],
                   cnn3_below=outside[1, 0], cnn3_above=outside[1, 1])
@@ -209,7 +218,8 @@ def publish(out, cases):
         r = json.loads(path.read_text(encoding="utf-8"))
         for j, entry in enumerate(r["full"]["areas"]):
             roi = r["roi"]["areas"][j]
-            rows.append(dict(**case, threshold_C=entry["threshold_C"], ess=r["ess"],
+            rows.append(dict(**case, rows=r["shape_rc"][0], cols=r["shape_rc"][1],
+                             threshold_C=entry["threshold_C"], ess=r["ess"],
                              low_ess=r["low_ess"], max_weight=r["max_weight"],
                              cnn1_outside=r["cnn1_above"]+r["cnn1_below"],
                              cnn3_outside=r["cnn3_above"]+r["cnn3_below"],
@@ -235,6 +245,10 @@ def run(args):
     cases = scenarios(args.lengths_m, args.directions, args.ratio)
     out = args.out.resolve()
     print(f"{len(cases)} cases, {args.draws*len(cases)} total draws. Output {out}", flush=True)
+    print(f"Sampling {args.sampling.shape}, input {args.grid.shape}, output {args.grid.output}", flush=True)
+    if not args.screen_only:
+        size = 8 * args.draws * np.prod(args.grid.output) * len(cases) / 1e9
+        print(f"Paired arrays before compression: {size:.2f} GB across all cases.", flush=True)
     site, predict, model, reference = load_assets(args)
     study_hash = plan_run(out, args, model, cases)
     if args.screen_only:
@@ -248,8 +262,9 @@ def run(args):
             print("  already complete", flush=True)
             continue
         sampler = ConditionalGaussian(*site, lengths_m=(case["row_m"], case["col_m"]))
-        arrays = infer(folder, case, sampler, predict, args.draws, args.seed, study_hash)
-        report = summarize(folder, case, sampler, *arrays, reference)
+        arrays = infer(folder, case, sampler, predict, args.draws, args.seed, study_hash,
+                       args.grid, args.sampling)
+        report = summarize(folder, case, sampler, *arrays, reference, args.grid)
         del arrays
         publish(out, cases)
         print(f"  ESS {report['ess']:.1f} / {args.draws}" +
@@ -279,6 +294,10 @@ def main(argv=None):
     cli.add_argument("--asset-root", type=Path, default=ROOT)
     cli.add_argument("--manifest", type=Path, help="Override the registered 55-well RUN_4 manifest")
     cli.add_argument("--out", type=Path)
+    cli.add_argument("--shape", nargs=2, type=int, default=kl.SHAPE, metavar=("ROWS", "COLS"),
+                     help="5080 grid in 5 m cells. Extend downstream and symmetrically across flow.")
+    cli.add_argument("--sample-shape", nargs=2, type=int, metavar=("ROWS", "COLS"),
+                     help="Common sampling grid for paired size comparisons (defaults to --shape)")
     cli.add_argument("--screen-only", action="store_true", help="Compare inputs with RUN_1 without inference")
     cli.add_argument("--device", default="auto", help="auto, cpu, cuda or cuda:N")
     cli.add_argument("--threads", type=int, default=4)
@@ -288,10 +307,16 @@ def main(argv=None):
     cli.add_argument("--directions", nargs="+", choices=DIRECTIONS, default=DIRECTIONS)
     cli.add_argument("--ratio", type=float, default=3., help="Major/minor length, at fixed geometric mean")
     args = cli.parse_args(argv)
-    if args.out is None:
-        args.out = ROOT/"run_output"/("gaussian_screen" if args.screen_only else "gaussian_5080")
     with threadpool_limits(max(1, args.threads)):
         try:
+            args.grid = kl.SiteGrid(tuple(args.shape))
+            args.sampling = kl.SiteGrid(tuple(args.sample_shape or args.shape))
+            args.grid.window_in(args.sampling)
+            if args.out is None:
+                name = "gaussian_screen" if args.screen_only else "gaussian_5080"
+                if args.grid.shape != kl.SHAPE or args.sampling.shape != kl.SHAPE:
+                    name += f"_{args.shape[0]}x{args.shape[1]}"
+                args.out = ROOT/"run_output"/name
             run(args)
         except (FileNotFoundError, ValueError) as exc:
             cli.error(str(exc))

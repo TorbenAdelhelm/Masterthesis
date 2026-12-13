@@ -52,6 +52,63 @@ python -u examples/paired_pce_5080/gaussian_study.py \
   `--ratio 3`, `--threads 4`, `--seed` or `--draws` as needed. For 2,000 draws,
   allow roughly twice the storage. The precise historical length is 6337.862918938007 m.
 
+### Extending the domain
+
+Use a larger grid when estimating plume extent. Keep the 5 m spacing, the
+upstream margin, the 55 observations and both pump locations fixed. Extra rows
+extend downstream. Extra columns extend equally on each side. The original
+80 × 64 pump window stays at the same physical location.
+
+| Input rows × columns | Temperature rows × columns | Downstream reach from pump 2 | Paired fields for 21,000 draws¹ |
+|---|---|---|---|
+| 576 × 544 (default) | 243 × 211 | 550 m | 8.6 GB |
+| 1088 × 800 | 755 × 467 | 3,110 m | 59.2 GB |
+| 1344 × 800 | 1011 × 467 | 4,390 m | 79.3 GB |
+
+¹ Decimal GB for the two float32 arrays before compression. Allow additional
+space for maps, reports and temporary files. Reach is measured to the last
+output cell centre. The runner accepts multiples of 32 within the registered
+pressure map (576–1568 rows and 544–2560 columns).
+
+For a paired comparison, generate the same permeability realization on the
+largest grid for each draw and take aligned crops for inference. Use identical
+sampling dimensions, seeds, cases, assets and software for all three runs.
+The same seed alone is insufficient because changing the sampling grid changes
+the covariance factorization. Run each size in a separate output directory.
+
+~~~bash
+for shape in "576 544" "1088 800" "1344 800"; do
+  read -r rows cols <<< "$shape"
+  python -u examples/paired_pce_5080/gaussian_study.py \
+    --asset-root run_output/gaussian-assets --device auto \
+    --shape "$rows" "$cols" --sample-shape 1344 800 \
+    --lengths-m 250 --directions isotropic --draws 128 \
+    --out "run_output/extent-${rows}x${cols}" || break
+done
+~~~
+
+For a single grid, omit `--sample-shape` to sample directly on the input grid.
+The selected sampling grid must contain the entire input. Use fresh destinations
+when switching from an earlier code version. Resume old jobs with their original code.
+
+Compare `full_area_mean_m2`, `full_edge_probability` and the common-window
+statistics in each `comparison.csv`. The output on the overlap can change when
+streamlines see a longer domain. Low edge contact alone does not establish
+convergence. Use the raw draw directories on the same machine to quantify both
+effects. The smaller grid comes first.
+
+~~~bash
+python examples/paired_pce_5080/compare_domains.py \
+  run_output/extent-1088x800 run_output/extent-1344x800 > run_output/paired-areas.csv
+~~~
+
+The comparison checks study settings, draw indices, sampling hashes, log weights
+and the shared permeability values. It reports the weighted mean area change
+(larger minus smaller), its paired Monte Carlo standard error and two terms
+that sum to the change. `outside_m2` counts newly covered area above the threshold.
+`overlap_change_m2` measures the signed difference on the original output footprint.
+Temperature RMSE is given for both the overlap and the 80 × 64 pump window.
+
 ### Input comparison without running 5080
 
 ~~~bash
@@ -101,9 +158,11 @@ guarantee that the spatial structure matches the trained network's inputs.
 
 ### Geometry and results
 
-The parent has 576 × 544 cells of 5 m, with pumps at (278,272) and (298,272).
-The full 243 × 211 prediction starts at parent (166,166). The original
-80 × 64 window starts at (270,240). All indices are zero-based. Area counts
+The default parent has 576 × 544 cells of 5 m, with pumps at (278,272) and (298,272).
+Every prediction starts at parent (166,166) and omits the last 167 rows and
+columns. The original 80 × 64 window starts at (270,240) on the default input.
+Widening shifts both pump and window column indices by half the added width.
+`study.json` records the grid origins and pump coordinates. All indices are zero-based. Area counts
 **all** cells strictly above 11.1 or 11.6 °C within the stated window (25 m² each).
 A separate flag records whether a four-connected region above the threshold
 includes a pump and touches any window edge. Even the full output can truncate
@@ -137,7 +196,7 @@ the plume. Report window-specific areas and peaks, especially when this flag is 
   The latter is a scenario assumption. Undefined diagnostics are NaN in CSV/NPZ
   or null in JSON.
 - `draws/*.npz` stores aligned unnormalized physical fields in m² and °C, the
-  log weight, parent input hash and normalization excursions (CNN1 then CNN3,
+  log weight, sampling and parent input hashes and normalization excursions (CNN1 then CNN3,
   below then above). Keep these and the asset archive private.
 
 The asset root must contain `run_output/run_recovery/RUN_4/inputs/manifest.json`

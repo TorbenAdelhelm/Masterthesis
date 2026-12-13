@@ -2,12 +2,13 @@
 import csv
 import json
 import zipfile
+from argparse import Namespace
 
 import numpy as np
 import pytest
 from scipy.spatial.distance import cdist
 
-from examples.paired_pce_5080 import gaussian_metrics as metrics, gaussian_study as study
+from examples.paired_pce_5080 import compare_domains, gaussian_metrics as metrics, gaussian_study as study
 from subsurface_uq.sampling import bounded_kl as prior
 from subsurface_uq.sampling.conditional_gaussian import ConditionalGaussian
 
@@ -63,6 +64,98 @@ def test_gaussian_screen_matches_full_draw():
     assert k.min() >= prior.BOUNDS[0] and k.max() <= prior.BOUNDS[1]
 
 
+def test_nested_grids_preserve_site_and_roi():
+    base = study.kl.SiteGrid()
+    middle = study.kl.SiteGrid((1088, 800))
+    outer = study.kl.SiteGrid((1344, 800))
+    assert base.origin == (992, 1008)
+    assert middle.origin == outer.origin == (992, 880)
+    assert middle.pumps == ((278, 400), (298, 400))
+    assert middle.output_pumps == ((112, 234), (132, 234))
+    assert middle.output == (755, 467) and outer.output == (1011, 467)
+    manifest = dict(cells_rc=[[i, 0] for i in range(55)], logs=[-10.]*55)
+    raw = np.arange(np.prod(outer.shape)).reshape(outer.shape)
+    axes = study.kl.site_data(manifest, outer)
+    for grid in (base, middle, outer):
+        crop = grid.window_in(outer)
+        site = study.kl.site_data(manifest, grid)
+        for i in (0, 1):
+            np.testing.assert_array_equal(site[i], axes[i][crop[i]])
+            np.testing.assert_array_equal(site[i+2], axes[i+2])
+        temperature = raw[crop][166:-167, 166:-167]
+        roi = study.kl.aligned_roi(temperature, np.subtract(grid.shape, 100), grid)
+        np.testing.assert_array_equal(roi, raw[270:350, 368:432])
+
+
+@pytest.mark.parametrize("shape", [(544, 544), (576, 543), (1089, 800), (1600, 800), (576, 2592)])
+def test_invalid_site_grid(shape):
+    with pytest.raises(ValueError, match="multiples"):
+        study.kl.SiteGrid(shape)
+
+
+def test_paired_inference_uses_identical_sampling_fields(tmp_path):
+    base, outer = study.kl.SiteGrid(), study.kl.SiteGrid((608, 608))
+    with pytest.raises(ValueError, match="contain"):
+        outer.window_in(base)
+    case = study.scenarios([250], ["isotropic"], 3.)[0]
+    sampler = ConditionalGaussian(np.arange(608)*5., np.arange(608)*5.,
+                                  [[0., 0.]], [-10.], lengths_m=(250., 250.))
+
+    def predict(k):
+        diag = dict(fraction_below=0., fraction_above=0.)
+        return (21+np.log10(k[166:-167, 166:-167])), dict(cnn1=diag, cnn3=diag)
+
+    def run(grid):
+        out = tmp_path/str(grid.shape[0])
+        study.infer(out, case, sampler, predict, 2, 101, "test", grid, outer)
+        with np.load(out/"draws"/"0000000.npz", allow_pickle=False) as rec:
+            return dict(rec)
+
+    small, large = run(base), run(outer)
+    for key in ("sampling_sha256", "log_weight"):
+        np.testing.assert_array_equal(small[key], large[key])
+    assert np.all(small["parent_sha256"] != large["parent_sha256"])
+    np.testing.assert_array_equal(large["sampling_sha256"], large["parent_sha256"])
+    for key in ("permeability_m2", "temperature_C"):
+        np.testing.assert_array_equal(small[key], large[key][:, :243, 32:-32])
+
+
+def test_domain_comparison_separates_new_area_and_overlap(tmp_path):
+    base, outer = study.kl.SiteGrid(), study.kl.SiteGrid((608, 608))
+    small, large = tmp_path/"small", tmp_path/"large"
+    model = dict(files_sha256=[], pressure_run="RUN_4", device="cpu", manifest_sha256="wells")
+
+    axes = np.arange(608)*5., np.arange(608)*5.
+    sampler = ConditionalGaussian(*axes, [[0., 0.]], [-10.], lengths_m=(250., 250.))
+    case = study.scenarios([250], ["isotropic"], 3.)[0]
+    for grid, path in ((base, small), (outer, large)):
+        args = Namespace(grid=grid, sampling=outer, screen_only=False, seed=3, draws=2, threads=1)
+        digest = study.plan_run(path, args, model, [case])
+
+        def predict(k):
+            diag = dict(fraction_below=0., fraction_above=0.)
+            t = np.full(grid.output, 11., dtype=np.float32)
+            if grid == outer:
+                t[-1, -1] = 12.       # outside
+                t[112, 106+32] = 11.5  # shared pump cell
+            return t, dict(cnn1=diag, cnn3=diag)
+
+        study.infer(path/case["name"], case, sampler, predict, 2, 3, digest, grid, outer)
+    first, second = compare_domains.compare(small, large)
+    assert first["change_m2"] == pytest.approx(50.)
+    assert first["overlap_change_m2"] == second["outside_m2"] == pytest.approx(25.)
+    assert first["roi_rmse_C"] == pytest.approx(.5 / np.sqrt(80*64))
+    assert second["overlap_change_m2"] == 0.
+    assert first["change_mcse_m2"] == pytest.approx(0.)
+    chunk = small/case["name"]/"draws"/"0000000.npz"
+    with np.load(chunk) as data:
+        rec = dict(data)
+    rec["sampling_sha256"][0] = "different"
+    np.savez(chunk, **rec)
+    with pytest.raises(ValueError, match="sampling_sha256"):
+        compare_domains.compare(small, large)
+
+
 def test_sweep():
     cases = study.scenarios(study.LENGTHS, study.DIRECTIONS, 3.)
     assert len(cases) == len({case["name"] for case in cases}) == 21
@@ -90,6 +183,9 @@ def test_full_statistics_and_connected_boundary():
     assert not metrics.boundary(b, 11., ((2, 2),))
     b[5, 2] = 12.
     assert metrics.boundary(b, 11., ((2, 2),))
+    rounded = np.full((3, 3), 11.1, dtype=np.float32)
+    assert float(rounded[0, 0]) > 11.1
+    assert metrics.boundary(rounded, 11.1, ((1, 1),))
 
 
 def test_measurement_reduction_and_nonlinear_control():
@@ -136,3 +232,7 @@ def test_cli_resume_geometry_and_mismatch(tmp_path, monkeypatch):
     assert len(calls) == 4
     with pytest.raises(SystemExit):
         study.main([*args, "--seed", "7"])
+    with pytest.raises(SystemExit):
+        study.main([*args, "--sample-shape", "1344", "800"])
+    with pytest.raises(SystemExit):
+        study.main([*args, "--shape", "1088", "800", "--sample-shape", "1344", "736"])

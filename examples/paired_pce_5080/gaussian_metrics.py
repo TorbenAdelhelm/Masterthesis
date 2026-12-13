@@ -5,15 +5,16 @@ import numpy as np
 from scipy.ndimage import label
 
 from . import temperature_stats as stats
+from .conditional_kl import SiteGrid
 from subsurface_uq.sampling.bounded_kl import NOISE_SD
 from subsurface_uq.sampling.training_compatibility import permeability_field_features
 
 CELL = 5
 LIMITS = (11.1, 11.6)
 # Temperature and collocated permeability have parent origin (166, 166).
-FULL = (243, 211)
-PUMPS = ((112, 106), (132, 106))
-ROI = (slice(104, 184), slice(74, 138))
+FULL = SiteGrid().output
+PUMPS = SiteGrid().output_pumps
+ROI = SiteGrid().roi
 LOCAL = ((8, 32), (28, 32))
 
 
@@ -65,7 +66,8 @@ def spectrum(fields, w):
 
 def boundary(t, limit, pumps):
     """Detect 4-connected components containing a pump and touching any boundary."""
-    components, _ = label(t > limit)
+    # Use the same physical threshold precision as stats.fields on float32 output.
+    components, _ = label(np.asarray(t, dtype=float) > limit)
     ids = components[tuple(np.asarray(pumps).T)]
     edge = np.concatenate((components[0], components[-1], components[:, 0], components[:, -1]))
     return np.isin(edge, ids[ids > 0]).any()
@@ -131,13 +133,13 @@ def outputs(t, w, pumps):
     return maps, samples, report
 
 
-def analyze(k, t, w, reference):
+def analyze(k, t, w, reference, grid=SiteGrid()):
     """Keep the original 80 x 64 experiment separate from the complete native output."""
-    if k.shape != t.shape or k.shape != (len(w), *FULL):
+    if k.shape != t.shape or k.shape != (len(w), *grid.output):
         raise ValueError("Unaligned fields")
-    region = (slice(None), *ROI)
+    region = (slice(None), *grid.roi)
     kr, tr = k[region], t[region]
-    maps, samples, full = outputs(t, w, PUMPS)
+    maps, samples, full = outputs(t, w, grid.output_pumps)
     roi_maps, roi_samples, roi = outputs(tr, w, LOCAL)
     # Use double precision when computing centered residuals and convergence.
     convergence = stats.convergence(tr.astype(float), roi_maps, roi_samples)

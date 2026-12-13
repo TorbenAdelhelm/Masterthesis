@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+from dataclasses import dataclass
 import hashlib
 import json
 import math
@@ -24,14 +25,54 @@ PUMPS = domain.runner.pump_cells(SHAPE, "along", domain.SPACING)
 CONFIG = ROOT/"configs/frozen_temperature.random_k.by_reference.yaml"
 
 
-def site_data(manifest):
+@dataclass(frozen=True)
+class SiteGrid:
+    """Keep the upstream margin fixed. Widen symmetrically in the registered map."""
+    shape: tuple[int, int] = SHAPE
+
+    def __post_init__(self):
+        if (len(self.shape) != 2 or any(type(n) is not int or n % 32 for n in self.shape)
+                or any(n < base for n, base in zip(self.shape, SHAPE))
+                or any(start < 0 or start+n > SIZE for start, n in zip(self.origin, self.shape))):
+            raise ValueError("Use multiples of 32 in 576..1568 rows and 544..2560 columns")
+
+    @property
+    def origin(self):
+        return (SIZE-SHAPE[0])//2, (SIZE-self.shape[1])//2
+
+    @property
+    def pumps(self):
+        offset = (self.shape[1]-SHAPE[1])//2
+        return tuple((r, c+offset) for r, c in PUMPS)
+
+    @property
+    def output(self):
+        return tuple(n-333 for n in self.shape)
+
+    @property
+    def output_pumps(self):
+        return tuple((r-166, c-166) for r, c in self.pumps)
+
+    @property
+    def roi(self):
+        r, c = self.output_pumps[0]
+        return slice(r-8, r+72), slice(c-32, c+32)
+
+    def window_in(self, outer):
+        if any(n > m for n, m in zip(self.shape, outer.shape)):
+            raise ValueError("Sampling grid must contain the entire inference grid")
+        offset = self.origin[1] - outer.origin[1]
+        return slice(0, self.shape[0]), slice(offset, offset+self.shape[1])
+
+
+def site_data(manifest, grid=SiteGrid()):
     """Match the original registered RUN_4 well cells, including exterior wells."""
     wells = np.asarray(manifest["cells_rc"])
     obs = np.asarray(manifest["logs"], float)
     if (wells.shape != (55, 2) or wells.dtype.kind not in "iu" or obs.shape != (55,)
             or np.any(wells < 0) or np.any(wells >= SIZE) or len(np.unique(wells, axis=0)) != 55):
         raise ValueError("Expected 55 unique registered RUN_4 wells on the 2560 by 2560 grid")
-    axes = [(np.arange(n) + (SIZE-n)//2)*domain.CELL for n in SHAPE]
+    axes = [(np.arange(n) + start)*domain.CELL for n, start in zip(grid.shape, grid.origin)]
     return (*axes, wells*domain.CELL, obs)
 
 
@@ -39,20 +80,19 @@ def fit_site(manifest):
     return BoundedKL.fit(*site_data(manifest))
 
 
-def aligned_roi(t, velocity_shape):
-    shape = np.array(SHAPE)
+def aligned_roi(t, velocity_shape, grid=SiteGrid()):
+    shape = np.array(grid.shape)
     v = np.array(velocity_shape)
     origin = (shape-v)//2 + (v-t.shape)//2
-    if tuple(origin) != (166, 166) or tuple(shape-333) != t.shape:
+    if tuple(origin) != (166, 166) or grid.output != t.shape:
         raise ValueError(f"Unexpected 5080 temperature window {t.shape} at {origin}")
-    r, c = np.array(PUMPS[0])-origin
-    roi = t[r-8:r+72, c-32:c+32]
+    roi = t[grid.roi]
     if roi.shape != (80, 64) or not np.isfinite(roi).all():
         raise ValueError("5080 does not cover the full pump region with finite temperatures")
     return roi.copy()
 
 
-def frozen_predictor(assets, threads, *, device=None, full_output=False):
+def frozen_predictor(assets, threads, *, device=None, full_output=False, grid=SiteGrid()):
     from subsurface_uq.surrogates.frozen_temperature import load_frozen_temperature_model
     from subsurface_uq.surrogates.release25_runtime import Release25FixedFields
     import torch
@@ -65,15 +105,16 @@ def frozen_predictor(assets, threads, *, device=None, full_output=False):
     if (p.shape != (SIZE, SIZE) or not np.isfinite(p).all() or np.ptp(p, axis=1).max() > .2
             or not np.allclose(np.diff(p, axis=0), -147.07, atol=.2)):
         raise ValueError("Expected the 5080 time-zero regional pressure decreasing along rows")
-    p = np.ascontiguousarray(domain.crop(p, SHAPE))
-    hp = torch.ones(SHAPE)
-    for cell in PUMPS:
+    r, c = grid.origin
+    p = np.ascontiguousarray(p[r:r+grid.shape[0], c:c+grid.shape[1]])
+    hp = torch.ones(grid.shape)
+    for cell in grid.pumps:
         hp[cell] = 2.
     model.surrogate.fixed_inputs = Release25FixedFields(hp, torch.from_numpy(p))
 
     def predict(k):
         t = model.surrogate.predict_temperature(k)
-        roi = aligned_roi(t, model.surrogate.adapter.last_velocity_shape)
+        roi = aligned_roi(t, model.surrogate.adapter.last_velocity_shape, grid)
         if full_output:
             if not np.isfinite(t).all():
                 raise ValueError("Nonfinite 5080 prediction outside the original ROI")
