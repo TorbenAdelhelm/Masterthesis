@@ -14,6 +14,7 @@ LGCNN surrogates, conditional permeability models and tools for comparing predic
 | Compare 448 × 416 with 576 × 544 on 12 additional fields | [Paired validation](examples/pflotran_5080/domains.md#paired-validation) | Existing plan and fields, up to 24 PFLOTRAN runs |
 | Select a KL dimension for the two-pump experiment | [Conditional 5080 study](examples/paired_pce_5080/conditional_kl.md) | Registered RUN_4 wells, 5080 assets for temperature inference |
 | Compare Gaussian correlation lengths and anisotropy with frozen 5080 | [Gaussian covariance study](examples/paired_pce_5080/gaussian_study.md) | Registered wells, RUN_1 and RUN_4 inputs, 5080 assets, optional CUDA |
+| Trace permeability uncertainty through velocity, streamlines and temperature | [Stage-wise UQ](examples/paired_pce_5080/stage_uq.md) | Gaussian study directory with raw chunks, matching assets, optional CUDA |
 | Quantify permeability-induced temperature uncertainty and check PCE accuracy | [Direct 5080 Monte Carlo](examples/paired_pce_5080/permeability_uq.md) | Prepared predictions and weights, optional KL cache or matched solver results |
 | Compare paired autoencoders, latent kernel KL and kernel ridge | [Latent mapping](examples/paired_pce_5080/latent_bridge.md) | Rank-ten KL pilot and prepared coupling draws |
 | Estimate the spatial distribution of 5080 errors | [Input–error coupling](examples/paired_pce_5080/error_coupling.md) | Prepared archive or KL generator and 5080 assets, PFLOTRAN for matched labels |

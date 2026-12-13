@@ -5,6 +5,10 @@ The pressure, injection cells, prediction time (27.5 years) and both network
 checkpoints stay fixed. This command runs inference only. It needs no PFLOTRAN
 installation, existing KL predictions, Perlin extension or latent-model fit.
 
+Keep the original `study.json` and raw `draws/` chunks for the optional
+[stage-wise replay](stage_uq.md). It verifies paired inputs and temperatures
+while measuring velocity, streamline and temperature uncertainty.
+
 ## Linux
 
 Run from the repository root with the existing Python 3.10+ environment active.

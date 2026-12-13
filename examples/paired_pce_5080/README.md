@@ -8,6 +8,9 @@ For conditional Gaussian fields with different correlation lengths and orientati
 use the [Gaussian covariance study](gaussian_study.md). It checks inputs against
 archived Perlin patches and runs the frozen 5080 checkpoints with automatic CUDA selection.
 
+Use the [stage-wise replay](stage_uq.md) to trace these same weighted draws through
+CNN1, the centre and outer streamline channels and the temperature network.
+
 For weighted temperature maps, plume-area and peak distributions, sensitivity and a PCE benchmark, use the [standalone permeability UQ report](permeability_uq.md). The direct estimate requires only the cached sample package.
 
 To compare two learned field representations, a latent map and kernel ridge regression, see the [paired autoencoder workflow](latent_bridge.md). It uses the two existing caches and runs without a simulator.
