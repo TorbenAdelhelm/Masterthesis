@@ -13,6 +13,7 @@ LGCNN surrogates, conditional permeability models and tools for comparing predic
 | Diagnose flow differences and validate the 384 × 320 reference | [Reference check](examples/pflotran_5080/domains.md#is-the-384--320-reference-large-enough) | Existing first draw, PFLOTRAN for four additional runs |
 | Compare 448 × 416 with 576 × 544 on 12 additional fields | [Paired validation](examples/pflotran_5080/domains.md#paired-validation) | Existing plan and fields, up to 24 PFLOTRAN runs |
 | Select a KL dimension for the two-pump experiment | [Conditional 5080 study](examples/paired_pce_5080/conditional_kl.md) | Registered RUN_4 wells, 5080 assets for temperature inference |
+| Quantify permeability-induced temperature uncertainty and check PCE accuracy | [Direct 5080 Monte Carlo](examples/paired_pce_5080/permeability_uq.md) | Prepared predictions and weights, optional KL cache or matched solver results |
 | Estimate the spatial distribution of 5080 errors | [Input–error coupling](examples/paired_pce_5080/error_coupling.md) | Prepared archive or KL generator and 5080 assets, PFLOTRAN for matched labels |
 | Replay the 5080 archive and fit a paired polynomial chaos expansion | [Paired PCE study](examples/paired_pce_5080/README.md) | 5080 assets and three archived runs, or cached pairs |
 | Compare the 5082 and 5080 temperature predictions | [Checkpoint comparison](docs/random_k_checkpoint_comparison.md) | Both releases and matching operating conditions |

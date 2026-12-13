@@ -166,3 +166,45 @@ def test_preflight_guards_before_spending(prepared, solver):
     (prepared/"samples.npz").write_bytes(b"broken")
     with pytest.raises(ValueError, match="samples"):
         study.load_package(prepared)
+
+
+def test_standalone_uq_and_matched_validation(prepared, solver, tmp_path):
+    from examples.paired_pce_5080 import permeability_uq as report
+
+    # A two-file copy must suffice for direct UQ, even without any solver inputs.
+    cached = tmp_path/"cached"
+    cached.mkdir()
+    for name in ("samples.npz", "coupling.json"):
+        (cached/name).write_bytes((prepared/name).read_bytes())
+    direct = tmp_path/"direct"
+    args = ["--root", str(cached), "--out", str(direct), "--no-plots", "--zip"]
+    assert report.main(args) == 0 and not solver
+    assert report.main(args) == 1
+    summary = json.loads((direct/"summary.json").read_text())
+    assert summary["first_sample_row"] == 12 and summary["draws"] == 14
+    assert "pce" not in summary and "validation" not in summary
+    with np.load(cached/"samples.npz") as inputs, np.load(direct/"temperature.npz") as output:
+        t = inputs["lgcnn_C"][12:].astype(float)
+        np.testing.assert_allclose(output["mean_C"], t.mean(axis=0))
+        np.testing.assert_allclose(output["variance_C2"], t.var(axis=0))
+    with zipfile.ZipFile(direct.with_suffix(".zip")) as z:
+        assert "report.html" in z.namelist() and "samples.npz" not in z.namelist()
+    (cached/"samples.npz").write_bytes(b"bad")
+    assert report.main(["--root", str(cached), "--no-plots"]) == 1
+
+    common = ["--root", str(prepared), "--grid", "448x416"]
+    out = tmp_path/"partial"
+    assert report.main([*common, "--out", str(out), "--no-plots"]) == 0 and not solver
+    assert not (out/"validation.npz").exists()
+    assert json.loads((out/"summary.json").read_text())["validation"]["status"] == "incomplete"
+    # No axis tasks are needed to measure held-out accuracy.
+    assert study.main(["run", *common, "--task", "7", "8", "9", "10", "11", "--run-only"]) == 0
+    full = tmp_path/"matched"
+    assert report.main([*common, "--out", str(full), "--no-plots"]) == 0
+    result = json.loads((full/"summary.json").read_text())
+    assert result["validation"]["status"] == "complete"
+    assert result["direct"] == summary["direct"] and solver == list(range(7, 12))
+    with np.load(prepared/"samples.npz") as rec:
+        x = rec["coordinates"][7:12]
+        e = .3 + x[:, 0]*.1 - x[:, 1]*.2
+        assert result["validation"]["rmse_C"] == pytest.approx(np.sqrt(rec["validation_weights"]@e**2))

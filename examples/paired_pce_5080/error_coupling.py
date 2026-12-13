@@ -16,16 +16,11 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from examples.pflotran_5080 import domain_study as domain
 from examples.paired_pce_5080 import error_model as uq
+from examples.paired_pce_5080.coupling_inputs import DIM, ROI, axis_design, load_samples, sha
 
 DEFAULT = ROOT/"run_output/error_coupling"
 GRIDS = {domain.label(g): g for g in domain.EXTENSION}
-DIM = 10
-ROI = (80, 64)
 PUMPS = domain.runner.pump_cells(domain.PARENT, "along", domain.SPACING)
-
-
-def sha(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def write_json(path, obj):
@@ -36,12 +31,6 @@ def geometry():
     return dict(shape_rc=list(domain.PARENT), cell_m=domain.CELL, years=domain.YEARS,
                 pumps_rc=[list(p) for p in PUMPS], roi_rc=list(ROI),
                 deck_sha256=hashlib.sha256(domain.runner.render_deck(2, domain.YEARS).encode()).hexdigest())
-
-
-def axis_design(modes, step):
-    """First the center, then positive and negative offsets in each selected direction."""
-    eye = np.eye(DIM)[np.array(modes)-1]*step
-    return np.vstack([np.zeros(DIM), np.stack([eye, -eye], axis=1).reshape(-1, DIM)])
 
 
 def design(model, modes, step, validation, draws, seed):
@@ -123,39 +112,13 @@ def prepare(args):
 
 def load_package(root):
     """Verify every input and split before allowing any expensive run."""
-    p = domain.read_json(root/"coupling.json")
-    if p["schema"] != 1 or any(p[key] != value for key, value in geometry().items()):
+    p, samples = load_samples(root)
+    if any(p[key] != value for key, value in geometry().items()):
         raise ValueError("Incompatible package, geometry or solver deck")
-    path = root/"samples.npz"
-    if sha(path) != p["samples_sha256"]:
-        raise ValueError("Changed samples.npz")
-    with np.load(path, allow_pickle=False) as data:
-        samples = {k: v for k, v in data.items()}
-    modes = p["modes"]
-    x = samples["coordinates"]
-    nfit = 1+2*len(modes)
-    npair = nfit+p["validation"]
-    n = npair+p["draws"]
-    if (p["validation"] < 2 or p["draws"] < 2 or len(p["tasks"]) != npair
-            or not modes or not 0 < p["step"] < np.inf or len(set(modes)) != len(modes)
-            or not set(modes) <= set(range(1, DIM+1)) or x.shape != (n, DIM)
-            or not np.array_equal(x[:nfit], axis_design(modes, p["step"]))
-            or len(np.unique(x, axis=0)) != n or not all(np.isfinite(v).all() for v in samples.values())
-            or samples["lgcnn_C"].shape != (n, *ROI)
-            or samples["permeability_m2"].shape != (n, *ROI) or samples["permeability_m2"].min() <= 0):
-        raise ValueError("Invalid or overlapping coupling design")
-    uq.weights_for(samples["validation_weights"], p["validation"])
-    uq.weights_for(samples["ensemble_weights"], p["draws"])
-    seen = set()
     for i, t in enumerate(p["tasks"]):
-        if (t["field"] != f"fields/{i}.npy" or "reuse" in t or t["scenario"] != "coupling"
-                or t["draw"] != i or t["role"] != ("fit" if i < nfit else "validation")
-                or t["sha256"] in seen):
-            raise ValueError(f"Incorrect task identity or repeated input at {i}")
         k = domain.parent_field(root, t)
         if not np.array_equal(domain.regions(k)["roi"], samples["permeability_m2"][i]):
             raise ValueError(f"Unmatched 5080 input at task {i}")
-        seen.add(t["sha256"])
     return p, samples
 
 

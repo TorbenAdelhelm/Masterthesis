@@ -4,6 +4,8 @@ The pilot estimates temperature uncertainty for a local region downstream of a p
 
 For repeated draws at the same two-pump site, use the [conditional KL dimension study](conditional_kl.md).
 
+For weighted temperature maps, plume-area and peak distributions, sensitivity and a PCE benchmark, use the [standalone permeability UQ report](permeability_uq.md). The direct estimate requires only the cached sample package.
+
 To estimate surrogate error with a small number of new solver runs, see the [input–error coupling study](error_coupling.md). It fits the signed discrepancy alone.
 
 ## Run from the repository root
