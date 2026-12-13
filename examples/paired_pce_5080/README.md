@@ -4,6 +4,8 @@ The pilot estimates temperature uncertainty for a local region downstream of a p
 
 For repeated draws at the same two-pump site, use the [conditional KL dimension study](conditional_kl.md).
 
+To estimate surrogate error with a small number of new solver runs, see the [input–error coupling study](error_coupling.md). It fits the signed discrepancy alone.
+
 ## Run from the repository root
 
 Install the project with the geostat extras. The commands below assume an activated Python environment. The full replay needs the 5080 checkpoint assets specified by `configs/frozen_temperature.random_k.by_reference.yaml`, the matching `data/synthetic_release/prepared_temperature` inputs and the raw dataset. The dataset is read in place. No PFLOTRAN installation is needed.
