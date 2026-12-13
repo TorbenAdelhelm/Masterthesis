@@ -25,8 +25,8 @@ def write_csv(path, rows):
         writer.writerows(rows)
 
 
-def benchmark(dest, pilot, plan, x, t, w, direct):
-    """Fit on the KL training cache only. Never tune or train on propagation draws."""
+def matched_design(pilot, plan, x, w):
+    """Check that fitting and propagation share physics, generator and posterior."""
     from examples.paired_pce_5080 import conditional_kl as kl
 
     spec = json.loads((pilot/"study.json").read_text(encoding="utf-8"))
@@ -39,14 +39,23 @@ def benchmark(dest, pilot, plan, x, t, w, direct):
             or DIM not in spec["dimensions"] or spec["seed"] == plan["seed"]):
         raise ValueError("Need a matching KL pilot, model and pressure with an independent seed")
     generator, design = kl.load_design(pilot, spec)
-    train, wt = design["train"]
-    train = train[:, :DIM]
+    train = design["train"][0][:, :DIM]
     if len(np.unique(np.vstack((train, x)), axis=0)) != len(train)+len(x):
         raise ValueError("Training and benchmark coordinates must be unique and disjoint")
     # Replay full latent well draws. Posterior weights cannot be recovered from x alone.
     proposal, weights = generator.sample(len(w), np.random.SeedSequence(plan["seed"]).spawn(2)[1])
     if not np.array_equal(proposal[:, :DIM], x) or not np.allclose(weights, w, rtol=1e-10, atol=0):
         raise ValueError("Propagation coordinates or weights disagree with the generator")
+    return spec, generator, design
+
+
+def benchmark(dest, pilot, plan, x, t, w, direct):
+    """Fit on the KL training cache only. Never tune or train on propagation draws."""
+    from examples.paired_pce_5080 import conditional_kl as kl
+
+    spec, _, design = matched_design(pilot, plan, x, w)
+    train, wt = design["train"]
+    train = train[:, :DIM]
     tt = kl.read_predictions(pilot, "train", DIM, len(train))
     mean, _ = kl.moments(tt, wt)
     result = dict(training_draws=len(train), training_seed=spec["seed"],

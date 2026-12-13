@@ -6,6 +6,8 @@ For repeated draws at the same two-pump site, use the [conditional KL dimension 
 
 For weighted temperature maps, plume-area and peak distributions, sensitivity and a PCE benchmark, use the [standalone permeability UQ report](permeability_uq.md). The direct estimate requires only the cached sample package.
 
+To compare two learned field representations, a latent map and kernel ridge regression, see the [paired autoencoder workflow](latent_bridge.md). It uses the two existing caches and runs without a simulator.
+
 To estimate surrogate error with a small number of new solver runs, see the [input–error coupling study](error_coupling.md). It fits the signed discrepancy alone.
 
 ## Run from the repository root
