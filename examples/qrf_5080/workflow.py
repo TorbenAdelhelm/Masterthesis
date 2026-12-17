@@ -66,14 +66,35 @@ def write_model_yaml(args, out):
     return path
 
 
+def check_assets(args):
+    """Fail early with the expected layout instead of a traceback deep in the loader."""
+    problems = []
+    repo = Path(args.release25_repo)
+    if not (repo / "code").is_dir() and not list(repo.glob("**/unetVariants.py")):
+        problems.append(f"--release25-repo {repo.resolve()} does not contain the release25 code "
+                        "(clone heat-plume-prediction, branch release25)")
+    for flag, folder in (("--cnn1-dir", args.cnn1_dir), ("--cnn2-dir", args.cnn2_dir)):
+        root = Path(folder)
+        if not root.is_dir():
+            problems.append(f"{flag} {root.resolve()} does not exist")
+            continue
+        for name in ("model.pt", "info.yaml", "HPS_options.yaml"):
+            if not (root / name).is_file():
+                problems.append(f"{flag}: {name} missing in {root.resolve()}")
+    if problems:
+        raise SystemExit("Missing model assets:\n  " + "\n  ".join(problems) +
+                         "\nCopy the folders BEST_predict_v_v4 (Step 1) and BEST_predict_T_add_s_outer (Step 3) "
+                         "of the 5080 release, each with model.pt, info.yaml and HPS_options.yaml, and pass their paths.")
+
+
 def run_ensemble(args, out):
     from subsurface_uq.surrogates.frozen_temperature import load_frozen_temperature_model
     folder = out / "ensemble"
     folder.mkdir(parents=True, exist_ok=True)
     settings = dict(n=args.n, scales_m=list(args.scales), seed_offset=args.seed_offset, mu=study.MU, sd=study.SD,
                     bounds=list(study.BOUNDS), shape=list(SHAPE), conditions=conditions(),
-                    cnn1_model_sha256=sha256(next(Path(args.cnn1_dir).rglob("model.pt"))),
-                    cnn2_model_sha256=sha256(next(Path(args.cnn2_dir).rglob("model.pt"))))
+                    cnn1_model_sha256=sha256(Path(args.cnn1_dir) / "model.pt"),
+                    cnn2_model_sha256=sha256(Path(args.cnn2_dir) / "model.pt"))
     meta_path = folder / "meta.json"
     if meta_path.exists():
         old = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -135,6 +156,7 @@ def main(argv=None):
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     if args.stage in ("all", "ensemble"):
+        check_assets(args)
         run_ensemble(args, out)
     if args.stage in ("all", "analyze"):
         import qrf_analysis
