@@ -2,10 +2,12 @@
 
 Run from the repository root on the compute machine, for example
 
-    python examples/qrf_5080/workflow.py \
-        --release25-repo external/release25-repo/Heat-Plume-Prediction \
-        --cnn1-dir models/LGCNN_step1_randomK --cnn2-dir models/LGCNN_step3_randomK \
-        --n 300 --device auto --out run_output/qrf_5080
+    python examples/qrf_5080/workflow.py --n 300 --device auto --out run_output/qrf_5080
+
+Model paths default to the repository layout used by the other 5080 studies
+(models/LGCNN_step1_randomK, models/LGCNN_step3_randomK and
+external/release25-repo/Heat-Plume-Prediction); override them with
+--cnn1-dir, --cnn2-dir and --release25-repo.
 
 The ensemble stage writes one ``ensemble/NNNN.npz`` per realization and skips
 existing files, so an interrupted run continues where it stopped. The final
@@ -79,7 +81,7 @@ def check_assets(args):
             problems.append(f"{flag} {root.resolve()} does not exist")
             continue
         for name in ("model.pt", "info.yaml", "HPS_options.yaml"):
-            if not (root / name).is_file():
+            if not list(root.rglob(name)):
                 problems.append(f"{flag}: {name} missing in {root.resolve()}")
     if problems:
         raise SystemExit("Missing model assets:\n  " + "\n  ".join(problems) +
@@ -89,12 +91,13 @@ def check_assets(args):
 
 def run_ensemble(args, out):
     from subsurface_uq.surrogates.frozen_temperature import load_frozen_temperature_model
+    from subsurface_uq.surrogates.release25_runtime import _checkpoint
     folder = out / "ensemble"
     folder.mkdir(parents=True, exist_ok=True)
     settings = dict(n=args.n, scales_m=list(args.scales), seed_offset=args.seed_offset, mu=study.MU, sd=study.SD,
                     bounds=list(study.BOUNDS), shape=list(SHAPE), conditions=conditions(),
-                    cnn1_model_sha256=sha256(Path(args.cnn1_dir) / "model.pt"),
-                    cnn2_model_sha256=sha256(Path(args.cnn2_dir) / "model.pt"))
+                    cnn1_model_sha256=sha256(_checkpoint(Path(args.cnn1_dir))),
+                    cnn2_model_sha256=sha256(_checkpoint(Path(args.cnn2_dir))))
     meta_path = folder / "meta.json"
     if meta_path.exists():
         old = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -138,9 +141,11 @@ def package(args, out):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--release25-repo", required=True, help="Heat-Plume-Prediction checkout, branch release25")
-    p.add_argument("--cnn1-dir", required=True, help="5080 Step 1 folder (BEST_predict_v_v4)")
-    p.add_argument("--cnn2-dir", required=True, help="5080 Step 3 folder (BEST_predict_T_add_s_outer)")
+    # Defaults follow docs/release25_darus.md and configs/frozen_temperature.random_k.by_reference.yaml.
+    p.add_argument("--release25-repo", default="external/release25-repo/Heat-Plume-Prediction",
+                   help="Heat-Plume-Prediction checkout, branch release25")
+    p.add_argument("--cnn1-dir", default="models/LGCNN_step1_randomK", help="5080 Step 1 folder (BEST_predict_v_v4)")
+    p.add_argument("--cnn2-dir", default="models/LGCNN_step3_randomK", help="5080 Step 3 folder (BEST_predict_T_add_s_outer)")
     p.add_argument("--out", type=Path, default=Path("run_output/qrf_5080"))
     p.add_argument("--n", type=int, default=300, help="Number of realizations")
     p.add_argument("--scales", type=float, nargs=2, default=[250., 250.], metavar=("ROW_M", "COL_M"),

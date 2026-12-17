@@ -13,18 +13,17 @@ python -m pip install -e ".[qrf]" reportlab
 git clone -b release25 https://github.com/TorbenAdelhelm/heat-plume-prediction.git external/release25-repo/Heat-Plume-Prediction
 ```
 
-Copy the two 5080 checkpoint folders to the machine, for example to
-`models/5080/BEST_predict_v_v4` (Step 1) and
-`models/5080/BEST_predict_T_add_s_outer` (Step 3). Each folder needs
-`model.pt`, `info.yaml` and `HPS_options.yaml`.
+The 5080 checkpoints are expected where the other 5080 studies keep them:
+`models/LGCNN_step1_randomK` (Step 1, `BEST_predict_v_v4`) and
+`models/LGCNN_step3_randomK` (Step 3, `BEST_predict_T_add_s_outer`), each containing
+`model.pt`, `info.yaml` and `HPS_options.yaml` (also in a subfolder).
+`python -m subsurface_uq.experiments.install_random_k --archives DIR --download` installs them from DaRUS.
+Pass `--cnn1-dir` and `--cnn2-dir` for any other location.
 
 ## Run
 
 ```bash
 python examples/qrf_5080/workflow.py \
-  --release25-repo external/release25-repo/Heat-Plume-Prediction \
-  --cnn1-dir models/5080/BEST_predict_v_v4 \
-  --cnn2-dir models/5080/BEST_predict_T_add_s_outer \
   --n 300 --device auto --threads 8 \
   --out run_output/qrf_5080
 ```
