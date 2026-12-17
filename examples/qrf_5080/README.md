@@ -102,3 +102,21 @@ sbatch --array=0-4 --ntasks=1 --cpus-per-task=1 --time=04:00:00 \
 - The report gives RMSE, bias, maximum error and relative L2 error of the warming per field.
   For each QoI it gives the RMS error divided by the LGCNN ensemble standard deviation.
   Ratios well below 1 mean that the input uncertainty dominates the surrogate error.
+
+### Without new solver runs: existing domain-study pairs
+
+The paired validation of the [domain study](../pflotran_5080/domains.md) already holds
+verified 576 × 544 PFLOTRAN runs with the same pumps, deck and generator. `pairs`
+evaluates 5080 on each of these fields and compares the pump window per scenario.
+
+```bash
+python examples/qrf_5080/pflotran_check.py pairs --asset-root run_output/gaussian-assets \
+  --pairs-root run_output/pflotran_5080/domain_study --out run_output/qrf_5080
+```
+
+Download `run_output/qrf_5080_pairs_check.zip` (`Pairs_Check.pdf`, `pairs.csv`, `summary.csv`,
+`summary.json`, `windows.npz`). For each scenario the report gives its correlation lengths
+from `plan.json`, the window RMSE, bias and relative L2 error, and the RMS QoI error divided
+by the PFLOTRAN spread within the scenario. `summary.json` lists the matching
+`workflow.py --scales` argument for each scenario, so the QRF ensemble can use a distribution
+that was checked.
