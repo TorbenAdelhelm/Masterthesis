@@ -1,0 +1,68 @@
+# QRF on an LGCNN 5080 input ensemble
+
+One command draws a permeability ensemble, evaluates the frozen LGCNN 5080 for
+every field, fits quantile regression forests to the temperature response and
+writes a PDF report. All results are packed into one ZIP for download.
+
+## Setup on the compute machine
+
+```bash
+git clone https://github.com/TorbenAdelhelm/Masterthesis.git && cd Masterthesis
+git checkout claude/project-thread-7m4w5v        # until PR #13 is merged
+python -m pip install -e ".[qrf]" reportlab
+git clone -b release25 https://github.com/TorbenAdelhelm/heat-plume-prediction.git external/release25-repo/Heat-Plume-Prediction
+```
+
+Copy the two 5080 checkpoint folders to the machine, for example to
+`models/5080/BEST_predict_v_v4` (Step 1) and
+`models/5080/BEST_predict_T_add_s_outer` (Step 3). Each folder needs
+`model.pt`, `info.yaml` and `HPS_options.yaml`.
+
+## Run
+
+```bash
+python examples/qrf_5080/workflow.py \
+  --release25-repo external/release25-repo/Heat-Plume-Prediction \
+  --cnn1-dir models/5080/BEST_predict_v_v4 \
+  --cnn2-dir models/5080/BEST_predict_T_add_s_outer \
+  --n 300 --device auto --threads 8 \
+  --out run_output/qrf_5080
+```
+
+Download `run_output/qrf_5080.zip` when the command prints `Archive for download`.
+
+- One realization takes about 12 s on 4 CPU threads; `--device auto` uses a GPU if one passes the probe.
+  Most of the remaining time is spent in the streamline integration.
+- The run can be restarted with the same command. Finished realizations in
+  `ensemble/NNNN.npz` are kept, and only missing ones are computed.
+- `--stage analyze` or `--stage report` reruns only the QRF analysis or the report from an existing ensemble.
+- `--scales ROW_M COL_M` sets the correlation lengths (default 250 m isotropic), and `--seed-offset` sets the first seed.
+  A different input model needs a new `--out`.
+- `--zip-fields` also puts the full permeability and temperature fields into the ZIP (about 2.5 MB per realization).
+
+## Setup of the experiment
+
+- Central 576 × 544 parent of the 2560 × 2560 grid at 5 m. Two pumps 100 m apart along the flow at cells (278, 272) and (298, 272).
+  Pressure from the synthetic 5080 RUN_4 dataset (head gradient −0.003 along the rows).
+- log10 K is a truncated normal (the 5080 marginal from `examples/pflotran_5080/domain_study.py`) over a Gaussian field.
+- The analysis uses the 80 × 64 cell window around the pumps at 27.5 years. The output origin of 5080 is 166.
+- Scalar QRF: mean and maximum temperature and the area with ΔT > 1 K. Features are 8 × 8 patch means of log10 K
+  plus five local features. Validation uses five-fold cross-validation over realizations and is compared with
+  unconditional quantiles.
+- Cell-wise QRF: the local features of the paired PFLOTRAN example. Training uses 70 % of the realizations
+  (150 random cells each), and testing uses all cells of the rest. The comparison model uses position only.
+
+## Contents of the ZIP
+
+| File | Content |
+| --- | --- |
+| `QRF_LGCNN_5080_Report.pdf` | Workflow, figures, metric tables and limitations |
+| `results/results.json` | All metrics, accuracy curves, predictions, feature importances |
+| `results/scalar_predictions.csv` | Cross-validated QRF mean and 90 % limits for each realization and quantity |
+| `results/ensemble_summary.npz` | 80 × 64 temperature and log10 K window of every realization |
+| `results/cell_maps.npz` | Truth, QRF mean and 90 % limits for three test realizations |
+| `figures/*.png` | Figures used in the report |
+| `ensemble/meta.json`, `model.yaml`, `environment.json` | Settings, checkpoint hashes and software versions |
+
+These are model-conditional results: the intervals describe LGCNN outputs
+under permeability uncertainty, not errors relative to PFLOTRAN.
