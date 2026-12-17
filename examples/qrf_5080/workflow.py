@@ -163,8 +163,8 @@ def main(argv=None):
         value = Path(getattr(args, name))
         if not value.is_absolute():
             setattr(args, name, str(args.asset_root / value))
-    if args.n < 50:
-        raise SystemExit("--n must be at least 50 for five-fold validation")
+    if args.n < 1 or (args.stage in ("all", "analyze") and args.n < 50):
+        raise SystemExit("--n must be at least 1, and at least 50 when the QRF analysis runs")
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     if args.stage in ("all", "ensemble"):
