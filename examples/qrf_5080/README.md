@@ -18,7 +18,7 @@ The 5080 checkpoints are expected where the other 5080 studies keep them:
 `models/LGCNN_step3_randomK` (Step 3, `BEST_predict_T_add_s_outer`), each containing
 `model.pt`, `info.yaml` and `HPS_options.yaml` (also in a subfolder).
 `python -m subsurface_uq.experiments.install_random_k --archives DIR --download` installs them from DaRUS.
-Pass `--cnn1-dir` and `--cnn2-dir` for any other location.
+If they sit in another asset folder with the same layout, pass `--asset-root` (for example `--asset-root run_output/gaussian-assets`). Relative `--cnn1-dir`, `--cnn2-dir` and `--release25-repo` resolve against it.
 
 ## Run
 

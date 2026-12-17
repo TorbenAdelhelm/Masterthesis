@@ -6,8 +6,9 @@ Run from the repository root on the compute machine, for example
 
 Model paths default to the repository layout used by the other 5080 studies
 (models/LGCNN_step1_randomK, models/LGCNN_step3_randomK and
-external/release25-repo/Heat-Plume-Prediction); override them with
---cnn1-dir, --cnn2-dir and --release25-repo.
+external/release25-repo/Heat-Plume-Prediction); relative paths
+resolve against --asset-root (for example run_output/gaussian-assets).
+Override single folders with --cnn1-dir, --cnn2-dir and --release25-repo.
 
 The ensemble stage writes one ``ensemble/NNNN.npz`` per realization and skips
 existing files, so an interrupted run continues where it stopped. The final
@@ -142,6 +143,8 @@ def package(args, out):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     # Defaults follow docs/release25_darus.md and configs/frozen_temperature.random_k.by_reference.yaml.
+    p.add_argument("--asset-root", type=Path, default=Path("."),
+                   help="Folder holding models/ and external/ as in the other 5080 studies (default: repository root)")
     p.add_argument("--release25-repo", default="external/release25-repo/Heat-Plume-Prediction",
                    help="Heat-Plume-Prediction checkout, branch release25")
     p.add_argument("--cnn1-dir", default="models/LGCNN_step1_randomK", help="5080 Step 1 folder (BEST_predict_v_v4)")
@@ -156,6 +159,10 @@ def main(argv=None):
     p.add_argument("--stage", choices=["all", "ensemble", "analyze", "report"], default="all")
     p.add_argument("--zip-fields", action="store_true", help="Also put the full fields into the ZIP (~2.5 MB each)")
     args = p.parse_args(argv)
+    for name in ("release25_repo", "cnn1_dir", "cnn2_dir"):
+        value = Path(getattr(args, name))
+        if not value.is_absolute():
+            setattr(args, name, str(args.asset_root / value))
     if args.n < 50:
         raise SystemExit("--n must be at least 50 for five-fold validation")
     out = args.out.resolve()
