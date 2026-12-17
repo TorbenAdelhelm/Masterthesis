@@ -20,6 +20,8 @@ LGCNN surrogates, conditional permeability models and tools for comparing predic
 | Generate fields from measured wells | [Borehole study](docs/workbook_study.md) and [copula example](examples/RUN4_Well_copula/README.md) | Workbook data, with additional local artifacts for the RUN_4 example |
 | Investigate which locations affect temperature | [Spatial scan](docs/localized_input_scan.md) and [patch variance](docs/patch_variance.md) | A completed study and model assets for new predictions |
 | Explore a saved ensemble | [Analysis browser](docs/study_browser.md) | Retained study files |
+| Fit and validate a quantile-forest interval model for a regional temperature | [Quantile forest](docs/quantile_forest_uq.md) | A completed case, `scikit-learn` (`.[qrf]`) |
+| Fit and validate a quantile forest on the paired PFLOTRAN fields | [Paired quantile forest](examples/pflotran_5080/domains.md#quantile-forest-on-the-paired-fields) | The 12 `validate-pairs` runs, `scikit-learn` (`.[qrf]`) |
 
 ## First run on a solver machine
 

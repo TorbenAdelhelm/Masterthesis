@@ -684,6 +684,13 @@ envelopes. The portable HTML report uses existing paired samples and makes no
 LGCNN calls. It keeps raw temperature, output spread, association and coverage
 distinct, and reports when a full-grid band is too wide to be useful.
 
+## Quantile-forest interval model
+
+The [quantile-forest workflow](quantile_forest_uq.md) fits a quantile regression
+forest from coarse permeability patch means to one regional temperature quantity
+of a saved ensemble and checks its prediction intervals on held-out draws with
+the accuracy plot and G statistic. It makes no LGCNN calls.
+
 ## Historical temperature recovery
 
 The [historical field-matching study](gradual_field_matching.md) traces borehole-conditioned fields toward the corresponding RUN map and measures which permeability differences still reproduce the archived temperature within a chosen tolerance.

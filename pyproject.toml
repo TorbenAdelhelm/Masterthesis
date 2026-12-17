@@ -21,8 +21,9 @@ dependencies = [
 
 [project.optional-dependencies]
 perlin = ["noise>=1.2.2"]
+qrf = ["scikit-learn>=1.3"]
 geostat = ["gstools>=1.7", "h5py>=3.9", "openpyxl>=3.1", "rasterio>=1.3"]
-test = ["pytest>=7.4", "gstools>=1.7", "h5py>=3.9", "openpyxl>=3.1", "rasterio>=1.3"]
+test = ["pytest>=7.4", "scikit-learn>=1.3", "gstools>=1.7", "h5py>=3.9", "openpyxl>=3.1", "rasterio>=1.3"]
 
 [project.scripts]
 subsurface-uq-release25 = "subsurface_uq.experiments.release25_empirical:main"
@@ -64,6 +65,7 @@ subsurface-uq-patch-variance = "subsurface_uq.experiments.patch_variance:main"
 subsurface-uq-localized-scan = "subsurface_uq.experiments.localized_scan:main"
 subsurface-uq-validate-temperature = "subsurface_uq.validation.cli:main"
 subsurface-uq-ensemble-diagnostics = "subsurface_uq.experiments.ensemble_diagnostics:main"
+subsurface-uq-quantile-forest = "subsurface_uq.experiments.quantile_forest_uq:main"
 subsurface-uq-output-representation = "subsurface_uq.experiments.output_representation:main"
 subsurface-uq-rare-event-importance = "subsurface_uq.experiments.rare_event_importance:main"
 
