@@ -74,6 +74,25 @@ def build(out):
   axes[3].set_title("zellweises QRF", fontsize=8); axes[3].tick_params(labelsize=7)
   fig.tight_layout(); fig.savefig(FIG/"importance.png", dpi=170); plt.close(fig)
 
+  # 5b sensitivity maps
+  has_sens = all("sensitivity" in v for v in res["scalar"].values())
+  if has_sens:
+    fig, axes = plt.subplots(3, 3, figsize=(10.5, 10.5))
+    ext = (0, 544, 576, 0)
+    for r, (k, v) in enumerate(res["scalar"].items()):
+      sv = v["sensitivity"]
+      for c, (key, title, cmap, sym) in enumerate((("pinball_increase", "Pinball-Zunahme (8 × 8)", "Reds", False),
+                                                   ("block_pinball_increase", "Pinball-Zunahme, 2 × 2-Blöcke", "Reds", False),
+                                                   ("width_change", "Änderung 90 %-Breite (8 × 8)", "RdBu_r", True))):
+        a = axes[r, c]; m = np.array(sv[key])
+        kw = dict(vmin=-np.abs(m).max(), vmax=np.abs(m).max()) if sym else dict(vmin=0, vmax=max(m.max(), 1e-12))
+        im = a.imshow(m, cmap=cmap, extent=ext, interpolation="nearest", **kw)
+        a.plot([272, 272], [278, 298], "k.", ms=5); a.add_patch(Rectangle((240, 270), 64, 80, fill=False, ec="k", lw=.8))
+        a.annotate("", (40, 560), (40, 470), arrowprops=dict(arrowstyle="->", color="k"))
+        a.set_title(f"{QL[k].split(' [')[0]}\n{title}", fontsize=8); a.set_xticks([]); a.set_yticks([]); a.grid(False)
+        fig.colorbar(im, ax=a, shrink=.75)
+    fig.tight_layout(); fig.savefig(FIG/"sensitivity.png", dpi=160); plt.close(fig)
+
   # 6 cell-wise
   c = res["cell"]; maps = np.load(R/"cell_maps.npz"); first = sorted({k.split("_")[0] for k in maps.files}, key=int)[0]
   fig, axes = plt.subplots(1, 6, figsize=(13, 3.4), gridspec_kw=dict(width_ratios=[1.3, 1.3, 1, 1, 1, 1]))
@@ -136,6 +155,17 @@ def build(out):
       rows.append(["", "unbedingt", "", f(v["qrf"]["sd"]), f(v["baseline"]["coverage90"], 2), f(v["baseline"]["width90"]), f(v["baseline"]["G"]), f(v["baseline"]["pinball"], 4)])
   S += [tab(rows), Paragraph("RMSE der Zeile „unbedingt“ = Standardabweichung der Zielgröße. Breite und Pinball in Einheiten der Zielgröße.", small),
         Spacer(1, 4), img("scalar.png", 16.5), PageBreak(), Paragraph("Merkmalswichtigkeit (Impurity-Importance des Waldes)", H2), img("importance.png"),
+        *([PageBreak(), Paragraph("Sensitivitätskarten der Eingangsregionen", H2),
+           Paragraph("Für jede Zielgröße wird pro Fold ein QRF nur auf den 64 Patch-Mitteln (8 × 8 Raster, je 360 m × 340 m) trainiert. "
+                     "Auf den zurückgehaltenen Realisierungen wird jeweils ein Patch (bzw. ein 2 × 2-Block) über die Realisierungen permutiert, "
+                     "dreimal wiederholt. Gezeigt ist die mittlere Zunahme des Pinball-Verlusts (Quantile 0,05 bis 0,95), also wie stark die "
+                     "ganze Vorhersageverteilung von der Region abhängt, und die mittlere Änderung der 90 %-Intervallbreite. Blau (negativ) "
+                     "heißt: Ohne die Information dieser Region werden die Intervalle schmaler, Rot (positiv): breiter, die Region verengt also "
+                     "die Unsicherheit. Schwarz: Pumpen und Auswertefenster, Pfeil: Strömungsrichtung.", body),
+           Paragraph("Grenzen: Benachbarte Patches sind über die Korrelationslänge korreliert. Eine einzelne Permutation kann deshalb Wichtigkeit "
+                     "auf Nachbarn verteilen; die Blockkarte mildert das. Die Karten zeigen Sensitivität des Surrogats auf die Patch-Mittel, "
+                     "nicht kausale Sensitivität des physikalischen Systems.", small),
+           img("sensitivity.png", 15.5)] if has_sens else []),
         Paragraph("4. Zellweises QRF (Temperaturkarte)", H2),
         Paragraph(f"Merkmale je Zelle wie im 5080-PFLOTRAN-Beispiel: Position relativ zur ersten Pumpe, log10 K der Zelle, gleitende Mittel über "
                   f"25, 75 und 225 m sowie das Mittel entlang der Verbindungslinie zur Pumpe. Training auf den ersten {res['n_train_cell']} Realisierungen "

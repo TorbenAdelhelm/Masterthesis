@@ -48,6 +48,10 @@ Download `run_output/qrf_5080.zip` when the command prints `Archive for download
 - Scalar QRF: mean and maximum temperature and the area with ΔT > 1 K. Features are 8 × 8 patch means of log10 K
   plus five local features. Validation uses five-fold cross-validation over realizations and is compared with
   unconditional quantiles.
+- Sensitivity maps: for each scalar quantity, a QRF on the 64 patch means alone is refitted per fold.
+  The held-out permutation importance of every patch, and of every 2 × 2 block, is mapped as the increase of the
+  pinball loss (quantiles 0.05–0.95), the increase of the squared error of the mean and the change of the 90 % interval width.
+  Results are stored under `sensitivity` in `results/results.json` and shown as `figures/sensitivity.png` in the PDF.
 - Cell-wise QRF: the local features of the paired PFLOTRAN example. Training uses 70 % of the realizations
   (150 random cells each), and testing uses all cells of the rest. The comparison model uses position only.
 

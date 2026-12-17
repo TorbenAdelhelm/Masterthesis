@@ -10,6 +10,67 @@ LEVELS = np.linspace(0, 1, 101); BG = 10.6; THR = BG + 1.0
 RADII = (2, 7, 22)
 
 
+SENS_TAUS = np.round(np.arange(0.05, 0.951, 0.05), 2)
+
+
+def _scores(forest, x, y):
+    """Pinball loss over SENS_TAUS, squared error of the mean and 90 % width per row."""
+    q = forest.predict_quantiles(x, np.concatenate([SENS_TAUS, [0.05, 0.95]]))
+    qq, width = q[:, :len(SENS_TAUS)], q[:, -1] - q[:, -2]
+    r = y[:, None] - qq
+    pinball = np.mean(r * (SENS_TAUS - (r < 0)), axis=1)
+    return pinball, (forest.predict_mean(x) - y) ** 2, width
+
+
+def sensitivity_maps(P, qoi, folds, threads, rng, repeats=3, n_estimators=300):
+    """Held-out permutation importance of each patch (8 x 8) and of 2 x 2 patch blocks (4 x 4).
+
+    A forest on the 64 patch means alone is refitted per fold, so local features cannot
+    absorb the effect of a patch. Permuting a column breaks its link to the target while
+    keeping its marginal. Reported per patch: increase of the pinball loss (whole predictive
+    distribution), increase of the squared error of the mean, and the mean change of the
+    90 % interval width (positive: without this region the intervals widen, i.e. it is informative).
+    """
+    g = 8
+    blocks = [[(2*a+i)*g + 2*b+j for i in range(2) for j in range(2)] for a in range(g//2) for b in range(g//2)]
+    out = {}
+    for name, y in qoi.items():
+        acc = {k: np.zeros(g*g) for k in ("pinball", "mse", "width")}
+        acc_b = {k: np.zeros(len(blocks)) for k in ("pinball", "mse", "width")}
+        base_tot = dict(pinball=0.0, mse=0.0, width=0.0)
+        n_te = 0
+        for f in range(5):
+            tr, te = folds != f, folds == f
+            forest = QuantileRegressionForest(n_estimators=n_estimators, random_state=100+f, n_jobs=threads).fit(P[tr], y[tr])
+            x, yt = P[te], y[te]
+            b_pin, b_mse, b_w = _scores(forest, x, yt)
+            base_tot["pinball"] += b_pin.sum(); base_tot["mse"] += b_mse.sum(); base_tot["width"] += b_w.sum(); n_te += len(yt)
+            for groups, store in (([[j] for j in range(g*g)], acc), (blocks, acc_b)):
+                # All permuted copies of all groups in one prediction call.
+                stacked = []
+                for cols in groups:
+                    for _ in range(repeats):
+                        xp = x.copy()
+                        xp[:, cols] = x[rng.permutation(len(yt))][:, cols]
+                        stacked.append(xp)
+                pin, mse, w = _scores(forest, np.concatenate(stacked), np.tile(yt, len(groups)*repeats))
+                shape = (len(groups), repeats, len(yt))
+                store["pinball"] += (pin.reshape(shape) - b_pin).sum((1, 2)) / repeats
+                store["mse"] += (mse.reshape(shape) - b_mse).sum((1, 2)) / repeats
+                store["width"] += (w.reshape(shape) - b_w).sum((1, 2)) / repeats
+        out[name] = dict(
+            patch_grid=[g, g], block_grid=[g//2, g//2],
+            baseline=dict((k, v / n_te) for k, v in base_tot.items()),
+            pinball_increase=(acc["pinball"] / n_te).reshape(g, g).tolist(),
+            mse_increase=(acc["mse"] / n_te).reshape(g, g).tolist(),
+            width_change=(acc["width"] / n_te).reshape(g, g).tolist(),
+            block_pinball_increase=(acc_b["pinball"] / n_te).reshape(g//2, g//2).tolist(),
+            block_width_change=(acc_b["width"] / n_te).reshape(g//2, g//2).tolist())
+        top = np.argsort(acc["pinball"])[::-1][:3]
+        print(f"sensitivity {name}: top patches (row, col) {[(int(t//g), int(t%g)) for t in top]}", flush=True)
+    return out
+
+
 def analyze(out, threads=4, cells_per_train=150, n_estimators_cell=300):
     out = Path(out); ENS, OUT = out/"ensemble", out/"results"; OUT.mkdir(exist_ok=True)
     files = sorted(f for f in ENS.glob("[0-9]*.npz") if not f.name.endswith(".tmp.npz")); N = len(files)
@@ -57,6 +118,11 @@ def analyze(out, threads=4, cells_per_train=150, n_estimators_cell=300):
                             lower=q[:, lo].tolist(), upper=q[:, hi].tolist(),
                             importance=dict(sorted(zip(xnames, np.mean(imp, 0).round(4).tolist()), key=lambda t: -t[1])[:8]))
         print(name, {k: round(v, 4) for k, v in m.items()}, "baseline", {k: round(v, 4) for k, v in mb.items()}, flush=True)
+
+    # ---------- sensitivity maps: permutation importance of the 8 x 8 patch means ----------
+    sens = sensitivity_maps(X[:, :64], qoi, folds, threads, rng)
+    for name in scalar:
+        scalar[name]["sensitivity"] = sens[name]
 
     # ---------- cell-wise QRF (example design) ----------
     def cell_design(lk):
