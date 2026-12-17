@@ -39,6 +39,7 @@ def test_experiment_module_help_is_executable(module: str, expected_option: str)
     ("subsurface_uq.experiments.borehole_locations", "--workbook"),
     ("subsurface_uq.experiments.covariance_orientation", "--flow-angle-deg"),
     ("subsurface_uq.experiments.patch_variance", "--variance-levels"),
+    ("subsurface_uq.experiments.quantile_forest_uq", "--min-samples-leaf"),
     ("subsurface_uq.experiments.real_k_training_support", "--dataset-root"),
     ("subsurface_uq.experiments.reference_field_permeability", "--distribution-target"),
     ("subsurface_uq.experiments.reference_field_diagnostics", "--generated-fields"),

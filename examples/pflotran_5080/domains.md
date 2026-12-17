@@ -83,6 +83,68 @@ candidate-minus-reference differences as compressed NumPy arrays. Add
   **runs.csv** appear when there are corresponding rows. **study.json**
   records the geometry, tolerances, seeds, correlation lengths and hashes.
 
+## Quantile forest on the paired fields
+
+The 12 pairs of `validate-pairs` are also input-output pairs for a quantile
+regression forest (Meinshausen, 2006): the permeability field of each draw is the
+input and its 27.5-year temperature field the output. Twelve fields are too few to
+regress on whole fields, so the forest works on the **cells** of the fixed 80 × 64
+window around the first pump (5,120 cells per pair) and is validated by holding out
+whole realizations. The command reads the same `plan.json`, `fields/` and verified
+runs as `validate-pairs` and performs the same hash and metadata checks. It launches
+no solver. It needs `scikit-learn` and the editable package, so install once with
+`python -m pip install -e ".[qrf]"`, then check the inputs without fitting.
+
+```bash
+python3 examples/pflotran_5080/quantile_forest.py fit-pairs --dry-run
+```
+
+With all 12 pairs this prints `12 of 12 pairs usable, 0 missing`. Fit and validate with
+
+```bash
+python3 examples/pflotran_5080/quantile_forest.py fit-pairs --maps --plot --zip
+```
+
+For each of the 12 realizations in turn, the forest is fitted on the other 11 and
+scores the held-out window. `--holdout scenario` leaves out all three draws of a
+correlation scenario instead, which tests transfer to an unseen correlation structure.
+`--target candidate` uses the 448 × 416 temperatures instead of the 576 × 544 reference.
+The covariates of a cell are its position relative to the first pump (downstream and
+cross-flow offset and distance in meters), log₁₀ k at the cell, window means of log₁₀ k
+(radii `--radii`, default 2, 7 and 22 cells) and the mean of log₁₀ k along the straight
+segment from the first pump to the cell. A second forest that sees only the three position
+features is fitted as a baseline unless `--no-baseline` is given. Fitting uses every
+`--stride`th row and column (default 2); scoring always uses all 5,120 cells. A run with
+the defaults fits two forests with 500 trees per fold and takes a few minutes on four threads.
+
+A report directory `qrf-pairs-report-*` in the study root holds the following files.
+
+- **realizations.csv** has one row per held-out pair. It gives mean error (prediction
+  minus solver, °C), RMSE, the observed fraction inside the `--level` interval, mean
+  interval width, G statistic and mean pinball loss, once for the forest (`qrf_`) and
+  once for the baseline (`position_`). `skill_rmse` and `skill_pinball` are
+  `1 − forest / baseline`, so a value above zero means the permeability covariates add
+  information beyond the position.
+- **summary.csv** gives the same quantities by scenario and overall, with the pooled
+  fraction and the smallest and largest fraction over realizations.
+- **accuracy_plot.csv** holds the observed fraction against the nominal probability *p*,
+  pooled and per scenario. `--plot` draws it as `calibration.png`.
+- **study.json** records the settings, selected pairs, parent hashes, plan hash, library
+  versions and the limitations below. `complete` is `false` if fewer than 12 pairs were
+  usable. At least four verified pairs are required.
+- With `--maps`, `task-N-*-qrf.npz` holds the solver temperature, the forest mean and
+  the interval limits as 80 × 64 arrays.
+
+Judge calibration by the spread over realizations, not by the pooled fraction. Cells of
+one field are strongly correlated, so the pooled fraction overstates how much data
+supports it. Observed fractions above the diagonal of the accuracy plot mean the
+intervals are too wide, and below it too narrow. G is 1 for exact calibration and
+penalizes under-coverage twice as strongly as over-coverage. The solver map is
+deterministic, so interval width measures what the chosen covariates leave unexplained,
+not physical uncertainty. Forest quantiles never leave the range of the training
+temperatures, three draws per scenario cannot establish rare-event behavior, and the
+larger domain remains a provisional reference.
+
 ## Original five-grid pilot
 
 From the repository root, use Python 3.10+ with NumPy and h5py. Planning creates

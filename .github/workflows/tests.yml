@@ -45,7 +45,9 @@ jobs:
           subsurface-uq-measurement-model-validation --help
           subsurface-uq-study-server --help
           subsurface-uq-localized-scan --help
+          subsurface-uq-quantile-forest --help
           python examples/pflotran_5080/run.py --prepare-only
+          python examples/pflotran_5080/quantile_forest.py fit-pairs --help
           python examples/paired_pce_5080/run.py --help
           python examples/paired_pce_5080/check_layouts.py --help
           python examples/RUN4_Well_copula/study.py --help
