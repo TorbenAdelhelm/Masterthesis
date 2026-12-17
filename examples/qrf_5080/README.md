@@ -65,3 +65,36 @@ Download `run_output/qrf_5080.zip` when the command prints `Archive for download
 
 These are model-conditional results: the intervals describe LGCNN outputs
 under permeability uncertainty, not errors relative to PFLOTRAN.
+
+## Check the input distribution against PFLOTRAN
+
+Before trusting the QRF results, check that 5080 is accurate for the chosen
+input distribution. `pflotran_check.py` solves a few ensemble fields with the
+repository's PFLOTRAN runner. It uses the same 576 × 544 grid, pumps and
+pressure gradient that 5080 saw, together with the deck and checks of the
+[domain study](../pflotran_5080/domains.md). It then compares the 80 × 64 pump
+window at 27.5 years.
+
+```bash
+# after workflow.py --stage ensemble (or a complete run) with the same --out
+python examples/qrf_5080/pflotran_check.py run --out run_output/qrf_5080 --ipvs          # realizations 0-4, sequential
+python examples/qrf_5080/pflotran_check.py report --out run_output/qrf_5080
+```
+
+Download `run_output/qrf_5080_pflotran_check.zip`. It contains `PFLOTRAN_Check.pdf`,
+`comparison.csv`, `summary.json`, the compared windows (`windows.npz`) and
+each solver's `run.json` and `solver.log`.
+
+- Verified runs are skipped. A failed attempt is kept as `NNNN.failed-<time>` and retried.
+- `--indices 0 1 2 3 4` selects the realizations. `--index I` runs only one, so the five
+  solves can run in parallel as a Slurm array:
+
+```bash
+sbatch --array=0-4 --ntasks=1 --cpus-per-task=1 --time=04:00:00 \
+  --wrap='export OMP_NUM_THREADS=1; python3 examples/qrf_5080/pflotran_check.py run --out run_output/qrf_5080 --ipvs --index "$SLURM_ARRAY_TASK_ID"'
+```
+
+- `--exe`, `--launcher` and `--ranks` are passed to the runner as in `examples/pflotran_5080/run.py`.
+- The report gives RMSE, bias, maximum error and relative L2 error of the warming per field.
+  For each QoI it gives the RMS error divided by the LGCNN ensemble standard deviation.
+  Ratios well below 1 mean that the input uncertainty dominates the surrogate error.
