@@ -137,7 +137,10 @@ def build(out):
                   "(400 m × 320 m) um die Pumpen nach 27,5 Jahren.", body),
         Paragraph(f"<b>Input-Ensemble.</b> N = {N} unabhängige Felder log10 K = trunkierte Normalverteilung (μ = {meta['mu']:.3f}, "
                   f"σ = {meta['sd']:.3f}, Grenzen = Normierungsbereich von 5080) über ein Gauß-Feld mit Korrelationslängen {meta['scales_m'][0]:g} m × {meta['scales_m'][1]:g} m "
-                  f"(Generator <i>domain_study.permeability</i> aus dem Repo, Seeds ab {meta['seed_offset']}).", body),
+                  f"(Generator <i>domain_study.permeability</i> aus dem Repo, Seeds ab {meta['seed_offset']})"
+                  + (f", jedes Feld durch Kriging des Residuums auf {len(meta['boreholes']['cells_rc'])} synthetische Bohrlöcher "
+                     f"konditioniert (Werte aus einem verborgenen Feld mit Seed {meta['boreholes']['truth_seed']})."
+                     if meta.get("boreholes") else ", ohne Bohrloch-Konditionierung."), body),
         Paragraph("<b>Surrogat.</b> Release25-LGCNN 5080 (Step 1 BEST_predict_v_v4, Step 3 BEST_predict_T_add_s_outer) mit beschränkten "
                   "RK45-Stromlinien, CPU, über <i>load_frozen_temperature_model</i> mit vorgegebenen Betriebsbedingungen.", body),
         PageBreak(), img("examples.png", 14), Spacer(1, 4),
@@ -145,7 +148,7 @@ def build(out):
         Paragraph("Zielgrößen pro Realisierung: mittlere und maximale Temperatur im Fenster sowie die Fläche mit mehr als 1 K Erwärmung "
                   "gegenüber 10,6 °C.", body), PageBreak(),
         Paragraph("3. QRF für skalare Zielgrößen", H2),
-        Paragraph(f"Merkmale: 64 Patch-Mittel von log10 K (8 × 8 Raster über die ganze Domäne) und 5 lokale Merkmale (K an beiden Pumpen, "
+        Paragraph("Merkmale: 64 Patch-Mittel von log10 K (8 × 8 Raster über die ganze Domäne) und 5 lokale Merkmale (K an beiden Pumpen, "
                   "Mittel um die Pumpen, Mittel entlang 400 m stromab und stromauf). 500 Bäume, Blattgröße 5, mtry = F/3. "
                   "5-fache Kreuzvalidierung über Realisierungen, sodass jede Realisierung genau einmal außerhalb des Trainings vorhergesagt wird. "
                   "Vergleich: unbedingte Quantile der Trainingswerte (gleiches Intervall für alle Realisierungen).", body), Spacer(1, 4)]
