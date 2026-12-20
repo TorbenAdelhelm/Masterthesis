@@ -1,0 +1,82 @@
+# Thesis configuration for experiment E2 (Sections 8.3-8.5, 11.2): MC vs LHS vs RQMC
+# and the PCE/Sobol follow-up on borehole-conditioned permeability fields.
+#
+# Input law: the same as the E4 ensemble (examples/qrf_5080/workflow.py), so that
+# E2 and E4 study one input distribution:
+#   * log10 K Gaussian with the 5080 marginal fitted to the 82 RUN_1 patches of the
+#     paired pilot (mu = -9.6345, sd = 0.5197; examples/pflotran_5080/domain_study.py),
+#   * squared-exponential ("gaussian") covariance with 250 m correlation length,
+#     isotropic (decision of 2026-12-17 to keep 250 m),
+#   * conditioned on four synthetic boreholes. Their values are a fixed draw
+#     (seed 1) from the same marginal; their cells lie in the QoI region.
+# Receptors and the ROI are output-grid cells of RUN_1. Check them against the RUN_1
+# pump positions before the production run; the sampler, budgets and seeds are final.
+
+experiment:
+  id: rq1_thesis_e2
+  output_root: run_output/thesis/e2_rq1
+
+release25:
+  repo: external/release25-repo/Heat-Plume-Prediction
+  cnn1_dir: models/LGCNN_step1_randomK
+  cnn2_dir: models/LGCNN_step3_randomK
+  prepared_pki_dir: data/prepared_pki
+  fixed_run_id: RUN_1
+  device: cpu
+  cell_size_m: 5.0
+  background_temperature: 10.6
+  random_k: true
+
+sampling:
+  budgets: [32, 64, 128, 256, 512, 1024]
+  comparison_budgets: [32, 64, 128, 256, 512]
+  # MC and RQMC are required; LHS (nested, every budget an LHS prefix) is optional.
+  comparison_methods: [MC, RQMC, LHS]
+  repetitions: 4
+  main_seed: 2907
+  repetition_seeds: [3901, 3902, 3903, 3904]
+  batch_size: 1
+  quantiles: [0.05, 0.50, 0.95]
+  quantile_chunk_rows: 16
+  input_preview_count: 3
+
+qoi:
+  # Temperature-output grid cells; no automatic receptor selection is used.
+  receptors:
+    - [500, 500]
+    - [1000, 1000]
+  # Optional half-open [row_start, row_stop, col_start, col_stop] temperature-grid ROI.
+  # Set to null to disable the scalar mean-anomaly QoI.
+  mean_anomaly_roi: [400, 1200, 400, 1200]
+
+grf:
+  input_model: null
+  mean_log10_k: -9.634508325645072
+  std_log10_k: 0.5197386150718087
+  global_mean_std_log10_k: 0.0
+  covariance_model: gaussian
+  length_scale_y_m: 250.0
+  length_scale_x_m: 250.0
+  # KL truncation by retained variance; the PCE in E2 works on these coordinates.
+  n_modes: null
+  energy_threshold: 0.95
+  # [row, col, K in m^2] on the permeability grid.
+  observations:
+    - [600, 600, 3.50836786e-10]
+    - [700, 900, 6.20180848e-10]
+    - [950, 700, 3.44534394e-10]
+    - [1100, 1050, 4.87742432e-11]
+  observation_std_log10_k: 0.0
+  conditioning_tolerance_log10: null
+
+streamlines:
+  mode: bounded
+  method: RK45
+  max_nfev: 100000
+  diagnostics: false
+  slow_seconds: 2.0
+
+storage:
+  # Exact empirical field quantiles use a temporary disk-backed temperature
+  # ensemble. It is removed after derived fields are written unless retained.
+  retain_scratch: false
