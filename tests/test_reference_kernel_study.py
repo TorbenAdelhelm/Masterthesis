@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 import yaml
 
-from subsurface_uq.experiments import reference_field_diagnostics, reference_kernel_study as study
-from subsurface_uq.experiments.reference_scenarios import run_matrix
+from subsurface_uq.experiments.legacy import reference_field_diagnostics, reference_kernel_study as study
+from subsurface_uq.experiments.legacy.reference_scenarios import run_matrix
 from subsurface_uq.io import sha256_file
 from subsurface_uq.sampling.scenarios import reference_scenario_from_config, scenario_matrix
 

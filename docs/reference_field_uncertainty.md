@@ -83,7 +83,7 @@ The optional Perlin dependency is unnecessary for reference-field generation.
 In Git Bash on Windows, for example:
 
 ```bash
-python -m subsurface_uq.experiments.reference_field_permeability \
+python -m subsurface_uq.experiments.legacy.reference_field_permeability \
   --dataset-root "data/Trainingsdaten/dataset_100hp_giant_real_fixP0_0025" \
   --reference-run RUN_1 --permeability-convention historical-training \
   --roi 640 1920 640 1920 --coarsen-factor 8 \
@@ -215,7 +215,7 @@ to `true` only when the individual permeability realizations are needed later.
 Git Bash:
 
 ```bash
-python -m subsurface_uq.experiments.reference_scenarios \
+python -m subsurface_uq.experiments.legacy.reference_scenarios \
   --config configs/reference_scenarios.example.yaml \
   --output-dir run_output/reference_scenarios
 ```
@@ -291,7 +291,7 @@ The single-reference CLI also accepts `--n-modes 10 20 40` instead of energy
 thresholds. Compare unconditioned artifacts differing **only in truncation**:
 
 ```bash
-python -m subsurface_uq.experiments.reference_kl_sensitivity \
+python -m subsurface_uq.experiments.legacy.reference_kl_sensitivity \
   --input-models run_output/ref/energy_0.95/stochastic_input_model.yaml \
     run_output/ref/energy_0.99/stochastic_input_model.yaml \
     run_output/ref/energy_0.999/stochastic_input_model.yaml \

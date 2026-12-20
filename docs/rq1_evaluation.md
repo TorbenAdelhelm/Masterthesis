@@ -178,7 +178,7 @@ fixed sources, physical background temperature and temperature QoIs in
 `configs/rq1.reference.example.yaml`, then run a matrix in Git Bash:
 
 ```bash
-python -m subsurface_uq.experiments.reference_scenarios \
+python -m subsurface_uq.experiments.legacy.reference_scenarios \
   --config configs/reference_scenarios.example.yaml \
   --rq1-config configs/rq1.reference.example.yaml \
   --output-dir run_output/reference_scenarios

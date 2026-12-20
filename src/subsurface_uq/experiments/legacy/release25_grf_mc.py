@@ -5,9 +5,9 @@ from pathlib import Path
 
 import numpy as np
 
-from ..io import git_head, runtime_versions, save_monte_carlo_result, sha256_file
-from ..propagation import MonteCarloRunner
-from ..sampling import (
+from ...io import git_head, runtime_versions, save_monte_carlo_result, sha256_file
+from ...propagation import MonteCarloRunner
+from ...sampling import (
     RELEASE25_SYNTHETIC_BACKGROUND_TEMPERATURE_C,
     ConditionalKLLogGaussianPermeabilityMap,
     DiagnosticPermeabilitySampler,
@@ -15,10 +15,10 @@ from ..sampling import (
     KLLogGaussianPermeabilityMap,
     PermeabilityDiagnostics,
 )
-from ..surrogates import Release25Surrogate
-from ..surrogates.bounded_streamlines import configure_release25_streamlines
-from ..surrogates.release25_runtime import Release25Runtime
-from ..visualization import plot_monte_carlo_archive, plot_permeability_diagnostics
+from ...surrogates import Release25Surrogate
+from ...surrogates.bounded_streamlines import configure_release25_streamlines
+from ...surrogates.release25_runtime import Release25Runtime
+from ...visualization import plot_monte_carlo_archive, plot_permeability_diagnostics
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -309,7 +309,7 @@ def main() -> None:
             "statistics_sample_count": int(diagnostic_result.count),
         }
 
-    project_root = Path(__file__).resolve().parents[3]
+    project_root = Path(__file__).resolve().parents[4]
     metadata = {
         **coordinate_sampler.metadata,
         "uq_mode": (

@@ -56,23 +56,22 @@ jobs:
         run: python -m pytest --junitxml=test-results.xml
       - name: Check installed study commands
         run: |
-          subsurface-uq-reference-kernel-study --help
+          python -m subsurface_uq.experiments.legacy.reference_kernel_study --help
           subsurface-uq-reference-conditioning --help
           subsurface-uq-conditioning-temperature --help
           python -m subsurface_uq.experiments.legacy.conditioning_deviation --help
-          python -m subsurface_uq.experiments.covariance_reconstruction --help
-          python -m subsurface_uq.experiments.measurement_density --help
-          subsurface-uq-measurement-density --help
+          python -m subsurface_uq.experiments.legacy.covariance_reconstruction --help
+          python -m subsurface_uq.experiments.legacy.measurement_density --help
           subsurface-uq-controlled-fields --help
           python -m subsurface_uq.experiments.legacy.regenerate_input --help
           subsurface-uq-check-device --help
           subsurface-uq-check-device --device cpu --json
           subsurface-uq-structural-profiles --help
-          subsurface-uq-density-gallery --help
+          python -m subsurface_uq.experiments.legacy.conditional_density_visual --help
           python -m subsurface_uq.experiments.legacy.measurement_model_validation --help
           subsurface-uq-study-server --help
           subsurface-uq-localized-scan --help
-          subsurface-uq-quantile-forest --help
+          python -m subsurface_uq.experiments.legacy.quantile_forest_uq --help
           subsurface-uq-thesis list
           python examples/quickstart/run.py --n 100 --out run_output/quickstart
           python examples/qrf_5080/workflow.py --help

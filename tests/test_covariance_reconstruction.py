@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 import yaml
 
-from subsurface_uq.experiments.covariance_reconstruction import load_config, quantile_interval, run, stopping_table
+from subsurface_uq.experiments.legacy.covariance_reconstruction import load_config, quantile_interval, run, stopping_table
 from subsurface_uq.sampling.covariance_reconstruction import OrdinaryKrigingSystem, covariance_locations
 from subsurface_uq.sampling.gstools_reference import GSToolsReferenceSpec
 

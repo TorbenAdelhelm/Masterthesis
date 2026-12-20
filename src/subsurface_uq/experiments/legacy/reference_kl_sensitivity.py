@@ -9,8 +9,8 @@ import numpy as np
 from scipy.special import ndtri
 from scipy.stats import qmc
 
-from ..io import sha256_file
-from ..sampling.input_model import load_conditional_kl_input_model
+from ...io import sha256_file
+from ...sampling.input_model import load_conditional_kl_input_model
 
 
 def compare_qoi_truncations(maps, evaluate_field, *, n_samples, seed=4901, method="MC"):
@@ -74,10 +74,10 @@ def main(argv=None):
     parser.add_argument("--method", choices=("MC", "RQMC"), default="MC")
     parser.add_argument("--output-dir", required=True)
     args = parser.parse_args(argv)
-    from ..rq1.config import load_rq1_config
-    from ..surrogates import Release25Surrogate
-    from ..surrogates.release25_runtime import Release25Runtime
-    from ..surrogates.bounded_streamlines import configure_release25_streamlines
+    from ...rq1.config import load_rq1_config
+    from ...surrogates import Release25Surrogate
+    from ...surrogates.release25_runtime import Release25Runtime
+    from ...surrogates.bounded_streamlines import configure_release25_streamlines
     config = load_rq1_config(args.rq1_config, input_model_override=args.input_models[0])
     loaded = [load_conditional_kl_input_model(path) for path in args.input_models]
     # Do not silently discard conditioning from an artifact.

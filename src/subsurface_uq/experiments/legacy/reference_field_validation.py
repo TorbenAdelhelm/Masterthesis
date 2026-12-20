@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..reference_field_permeability import coarsen_reference, main as generate
+from .reference_field_permeability import coarsen_reference, main as generate
 from ...sampling.darus_real import load_release25_raw_permeability_run
 from ...sampling.calibration import calibrate_covariance_candidates
 from ...sampling.historical_realistic import (

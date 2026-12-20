@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 import yaml
 
-from subsurface_uq.experiments.reference_scenarios import run_matrix
+from subsurface_uq.experiments.legacy.reference_scenarios import run_matrix
 from subsurface_uq.sampling.hydraulic_conductivity import (
     hydraulic_conductivity_to_permeability,
 )

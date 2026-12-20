@@ -14,15 +14,15 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from ..io import git_head, runtime_versions, sha256_file
-from ..sampling.input_model import load_conditional_kl_input_model
-from ..sampling.reference_field import ReferenceFieldLogGaussianPermeabilityMap
-from ..sampling.reference_coherence import (
+from ...io import git_head, runtime_versions, sha256_file
+from ...sampling.input_model import load_conditional_kl_input_model
+from ...sampling.reference_field import ReferenceFieldLogGaussianPermeabilityMap
+from ...sampling.reference_coherence import (
     native_short_range_features, reference_ensemble_coherence, reference_probe_law_diagnostics,
 )
-from ..visualization.reference_fields import reference_field_agreement
-from ..visualization.reference_fields_cli import _coordinates
-from ..visualization.reference_validation import write_reference_validation_report
+from ...visualization.reference_fields import reference_field_agreement
+from ...visualization.reference_fields_cli import _coordinates
+from ...visualization.reference_validation import write_reference_validation_report
 from .reference_field_permeability import coarsen_reference
 
 
@@ -251,9 +251,9 @@ def validate_reference_fields(input_model_path, output_dir, *, generated_fields=
             "temperature_qoi_convergence": "not_evaluated",
             "interpretation": "Inspect all diagnostic dimensions and scenario assumptions before propagation; no universal pass/fail threshold or calibrated geological truth is inferred."},
         "no_filtering": True, "runtime": runtime_versions(("numpy", "scipy", "matplotlib")),
-        "implementation": {"git_head": git_head(Path(__file__).resolve().parents[3]),
+        "implementation": {"git_head": git_head(Path(__file__).resolve().parents[4]),
                            "command_source_sha256": sha256_file(Path(__file__)),
-                           "coherence_source_sha256": sha256_file(Path(__file__).parents[1] / "sampling/reference_coherence.py")},
+                           "coherence_source_sha256": sha256_file(Path(__file__).parents[2] / "sampling/reference_coherence.py")},
     }
     # All scientific metrics must be finite or explicitly unassessed before
     # materializing any output. Keep supplied fields and the artifact untouched.

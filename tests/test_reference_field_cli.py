@@ -3,7 +3,7 @@ import json
 import numpy as np
 import pytest
 
-from subsurface_uq.experiments.reference_field_permeability import main, coarsen_reference
+from subsurface_uq.experiments.legacy.reference_field_permeability import main, coarsen_reference
 from subsurface_uq.sampling.input_model import load_conditional_kl_input_model
 from subsurface_uq.sampling.munich_measurements import hydraulic_conductivity_to_intrinsic_permeability
 

@@ -73,7 +73,7 @@ First create serialized input laws and inspect dimensions without generating
 ensembles or calling the model:
 
 ```bash
-python -m subsurface_uq.experiments.reference_kernel_study \
+python -m subsurface_uq.experiments.legacy.reference_kernel_study \
   --config configs/reference_scenarios.kernels.example.yaml \
   --output-dir run_output/kernel_study \
   --prepare-only
@@ -93,7 +93,7 @@ Repeat the same command without `--prepare-only` for the 32-field input
 diagnostic stage. The runner reuses the prepared matrix:
 
 ```bash
-python -m subsurface_uq.experiments.reference_kernel_study \
+python -m subsurface_uq.experiments.legacy.reference_kernel_study \
   --config configs/reference_scenarios.kernels.example.yaml \
   --output-dir run_output/kernel_study
 ```
@@ -160,7 +160,7 @@ Create an explicit shortlist manifest from the cached input results. Replace
 all six illustrative ID placeholders with IDs from the prepared matrix:
 
 ```bash
-python -m subsurface_uq.experiments.reference_kernel_study \
+python -m subsurface_uq.experiments.legacy.reference_kernel_study \
   --config configs/reference_scenarios.kernels.example.yaml \
   --output-dir run_output/kernel_study \
   --shortlist-ids RUN1_ID_A RUN1_ID_B RUN2_ID_A RUN2_ID_B RUN3_ID_A RUN3_ID_B
@@ -201,7 +201,7 @@ the Sobol dimension limit. Use independent scrambles for RQMC error assessment.
 Join the resulting output summary to the cached diagnostic comparison:
 
 ```bash
-python -m subsurface_uq.experiments.reference_kernel_study \
+python -m subsurface_uq.experiments.legacy.reference_kernel_study \
   --config configs/reference_scenarios.kernels.example.yaml \
   --output-dir run_output/kernel_study \
   --temperature-summary run_output/kernel_study/temperature_screen/summary.json

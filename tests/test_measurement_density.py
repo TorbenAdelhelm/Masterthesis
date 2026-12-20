@@ -5,7 +5,7 @@ import pytest
 import yaml
 
 from subsurface_uq.io import sha256_file
-from subsurface_uq.experiments.measurement_density import load_config, run
+from subsurface_uq.experiments.legacy.measurement_density import load_config, run
 from subsurface_uq.sampling.measurement_density import coverage_locations, gaussian_crps, native_ensembles
 from subsurface_uq.sampling.gstools_reference import GSToolsReferenceFFTSampler, GSToolsReferenceSpec
 from subsurface_uq.sampling.covariance_reconstruction import OrdinaryKrigingSystem

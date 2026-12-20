@@ -24,7 +24,7 @@ To diagnose an existing `generated_fields.npy`, use its matching
 scenario directory:
 
 ```bash
-python -m subsurface_uq.experiments.reference_field_diagnostics \
+python -m subsurface_uq.experiments.legacy.reference_field_diagnostics \
   --input-model "path/to/scenario/stochastic_input_model.yaml" \
   --generated-fields "path/to/scenario/generated_fields.npy" \
   --output-dir "run_output/reference_validation/RUN_2_existing" \
@@ -41,7 +41,7 @@ To produce and diagnose an explicit 32-field validation design from the saved
 law, without querying the LGCNN:
 
 ```bash
-python -m subsurface_uq.experiments.reference_field_diagnostics \
+python -m subsurface_uq.experiments.legacy.reference_field_diagnostics \
   --input-model "path/to/scenario/stochastic_input_model.yaml" \
   --n-samples 32 \
   --seed 4901 \

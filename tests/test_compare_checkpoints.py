@@ -8,8 +8,8 @@ import pytest
 import yaml
 
 from subsurface_uq.surrogates.bounded_streamlines import _velocity_rhs
-from subsurface_uq.experiments import compare_checkpoints
-from subsurface_uq.experiments.compare_checkpoints import crop_origin, paired_scores
+from subsurface_uq.experiments.legacy import compare_checkpoints
+from subsurface_uq.experiments.legacy.compare_checkpoints import crop_origin, paired_scores
 
 
 def test_two_stage_floor_crops_share_native_cells_with_odd_footprints():

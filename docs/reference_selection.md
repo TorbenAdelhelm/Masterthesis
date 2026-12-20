@@ -106,7 +106,7 @@ memory/storage before choosing that budget.
 The eight-draw spatial illustration also accepts the reference argument:
 
 ```bash
-subsurface-uq-density-gallery \
+python -m subsurface_uq.experiments.legacy.conditional_density_visual \
   --config configs/conditional_density.references.yaml \
   --reference-id RUN_4 \
   --output-dir run_output/reference_gallery \

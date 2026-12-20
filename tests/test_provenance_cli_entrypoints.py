@@ -28,6 +28,11 @@ def test_historical_reconstruction_module_help_is_invokable():
     assert "--output-dir" in output
 
 
+def test_moved_reference_study_module_help_is_invokable():
+    output = _run_module_help("subsurface_uq.experiments.legacy.reference_field_permeability")
+    assert "--help" in output or "usage" in output.lower()
+
+
 def test_parent_measurement_audit_module_help_is_invokable():
     output = _run_module_help("subsurface_uq.experiments.legacy.parent_measurement_audit")
     assert "--parent-hydraulic-conductivity-tif" in output
@@ -46,9 +51,8 @@ def test_legacy_studies_have_no_console_scripts():
 def test_installed_provenance_console_scripts_resolve_and_show_help():
     for command in (
         "subsurface-uq-thesis",
-        "subsurface-uq-reference-field-permeability",
-        "subsurface-uq-reference-scenarios",
-        "subsurface-uq-reference-kl-sensitivity",
+        "subsurface-uq-release25-rq1",
+        "subsurface-uq-controlled-fields",
         "subsurface-uq-release25-gaussian-pce",
     ):
         # Invoking a venv's Python directly need not activate that venv on PATH.

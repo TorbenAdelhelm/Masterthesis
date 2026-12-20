@@ -3,9 +3,9 @@ import json
 import numpy as np
 import pytest
 
-from subsurface_uq.experiments.paired_5080 import K_BOX, RUNS, T_BOX, select_pumps, window
-from subsurface_uq.experiments.paired_pce_5080 import fit_and_evaluate
-from subsurface_uq.experiments.paired_pce_audit import audit, load_fit
+from subsurface_uq.experiments.legacy.paired_5080 import K_BOX, RUNS, T_BOX, select_pumps, window
+from subsurface_uq.experiments.legacy.paired_pce_5080 import fit_and_evaluate
+from subsurface_uq.experiments.legacy.paired_pce_audit import audit, load_fit
 from subsurface_uq.io import sha256_file
 from subsurface_uq.pce.multifidelity import PairedHermitePCE
 from subsurface_uq.sampling.patch_copula import PatchCopula

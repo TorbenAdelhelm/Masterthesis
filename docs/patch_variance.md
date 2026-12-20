@@ -7,7 +7,7 @@ Use this experiment to compare where uncertainty in two candidate permeability p
 In the study dashboard, open **Model experiments → Localized input scan**. Prepare a plan after choosing the temperature region and input grid. Under **Compare input variance levels**, select the levels and optional patch IDs and download the variance experiment. The dashboard shows its actual evaluation budget. Alternatively, give the CLI a standard localized-scan plan and choose the patches there. From the repository root, this command prepares a two-patch comparison for the archived RUN 4 refinement:
 
 ```bash
-python -m subsurface_uq.experiments.patch_variance \
+python -m subsurface_uq.experiments.legacy.patch_variance \
   --study-dir run_output/linux_import/RUN_4 \
   --plan run_output/localized_scans/RUN_4_c06_B1_native_20261116/plan.json \
   --patch-ids p00-00 p00-01 --variance-levels 0.25 0.5 1 \
@@ -17,7 +17,7 @@ python -m subsurface_uq.experiments.patch_variance \
 To execute the prepared experiment:
 
 ```bash
-python -m subsurface_uq.experiments.patch_variance \
+python -m subsurface_uq.experiments.legacy.patch_variance \
   --study-dir run_output/linux_import/RUN_4 \
   --plan run_output/patch_variance/RUN_4_pair/experiment.json \
   --output-dir run_output/patch_variance/RUN_4_pair \
@@ -25,7 +25,7 @@ python -m subsurface_uq.experiments.patch_variance \
   --model-asset-root . --execute
 ```
 
-A plan downloaded as `patch-variance.json` can be passed directly as `--plan` in this second command. The installed entry point is `subsurface-uq-patch-variance`. For a standard scan plan, `--draws` and `--backgrounds` override its budgets. A prepared variance plan fixes its own definition. Add `--resume` to the execute command after interruption, using the same runtime, workers, model and plan. An output lock prevents simultaneous writes.
+A plan downloaded as `patch-variance.json` can be passed directly as `--plan` in this second command. The installed entry point is `python -m subsurface_uq.experiments.legacy.patch_variance`. For a standard scan plan, `--draws` and `--backgrounds` override its budgets. A prepared variance plan fixes its own definition. Add `--resume` to the execute command after interruption, using the same runtime, workers, model and plan. An output lock prevents simultaneous writes.
 
 The example uses two patches, three positive levels, eight draws and one fixed background, for **49** forward evaluations. For `B` backgrounds, `P` selected patches, `L` positive multipliers and `N` draws the budget is `B(1 + P L N)`. Zero is the deterministic reference and is always included. A three-background run retains a separate result for each background. With many patches, the native maps require substantial disk space: the two float64 maps alone use `16 × output_cells × B × P × L` bytes, plus fit maps, reference fields and temporary residuals. A RUN 4 level on the 1,028 × 1,028 crop needs about 16 MiB per patch and background for these two maps.
 

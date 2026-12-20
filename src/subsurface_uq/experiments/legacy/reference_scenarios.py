@@ -10,26 +10,26 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from ..io import sha256_file
-from ..sampling.scenarios import (
+from ...io import sha256_file
+from ...sampling.scenarios import (
     reference_scenario_from_config,
     scenario_matrix_with_metadata,
     scenario_weights,
 )
-from ..sampling.reference_field import save_reference_field_input_model
-from ..sampling.coordinates import GaussianCoordinatePermeabilitySampler
-from ..sampling.geostatistical_target import (
+from ...sampling.reference_field import save_reference_field_input_model
+from ...sampling.coordinates import GaussianCoordinatePermeabilitySampler
+from ...sampling.geostatistical_target import (
     Base10LognormalTarget,
     HydraulicConductivityValidationAccumulator,
     validate_hydraulic_conductivity_marginal,
 )
-from ..sampling.hydraulic_conductivity import (
+from ...sampling.hydraulic_conductivity import (
     FluidProperties,
     hydraulic_conversion_metadata,
     permeability_to_hydraulic_conductivity,
 )
-from ..sampling.spatial_diagnostics import compare_reference_ensemble
-from ..sampling.training_compatibility import (
+from ...sampling.spatial_diagnostics import compare_reference_ensemble
+from ...sampling.training_compatibility import (
     characterize_training_patch_distribution, TrainingPatchCompatibilityDiagnostics)
 from .reference_field_permeability import coarsen_reference
 
@@ -153,7 +153,7 @@ def run_matrix(config_path, output_dir, *, rq1_config=None, prepare_only=False):
     root = Path(output_dir).resolve()
     rq1_template = None
     if rq1_config:
-        from ..rq1.config import load_rq1_config
+        from ...rq1.config import load_rq1_config
         rq1_template = load_rq1_config(
             rq1_config, input_model_override=root / "stochastic_input_model.yaml")
     root.mkdir(parents=True, exist_ok=True)
@@ -281,7 +281,7 @@ def run_matrix(config_path, output_dir, *, rq1_config=None, prepare_only=False):
                         storage={"retain_generated_fields": retain_generated_fields,
                                  "generated_fields": str(generated_path) if retain_generated_fields else None})
         if rq1_config:
-            from ..rq1.workflow import run_rq1
+            from ...rq1.workflow import run_rq1
             rq1 = replace(rq1_template, input_model=artifact, output_root=directory / "rq1",
                           experiment_id=scenario.scenario_id)
             run_rq1(rq1)

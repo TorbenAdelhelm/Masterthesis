@@ -8,19 +8,19 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from ..sampling.darus_real import load_release25_raw_permeability_run
-from ..sampling.coordinates import GaussianCoordinatePermeabilitySampler
-from ..sampling.geostatistical_target import (
+from ...sampling.darus_real import load_release25_raw_permeability_run
+from ...sampling.coordinates import GaussianCoordinatePermeabilitySampler
+from ...sampling.geostatistical_target import (
     HydraulicConductivityValidationAccumulator,
     validate_hydraulic_conductivity_marginal,
 )
-from ..sampling.hydraulic_conductivity import (
+from ...sampling.hydraulic_conductivity import (
     FluidProperties,
     hydraulic_conversion_metadata,
     permeability_to_hydraulic_conductivity,
 )
-from ..sampling.reference_field import save_reference_field_input_model
-from ..sampling.spatial_diagnostics import compare_reference_ensemble
+from ...sampling.reference_field import save_reference_field_input_model
+from ...sampling.spatial_diagnostics import compare_reference_ensemble
 from .distribution_options import add_distribution_target_arguments, distribution_target_from_args
 
 
@@ -137,7 +137,7 @@ def main(argv=None):
                "truncation_sensitivity": []}
     choices = ([(None, n) for n in args.n_modes] if args.n_modes
                else [(e, None) for e in (args.energy_thresholds or [.95, .99, .999])])
-    from ..sampling.scenarios import ReferenceScenario
+    from ...sampling.scenarios import ReferenceScenario
     for energy, n_modes in choices:
         scenario = ReferenceScenario(reference_run=args.reference_run or "explicit-npy-reference",
                                      sigma_R=args.residual_std_log10_k, ell_y=args.length_scale_row_m,

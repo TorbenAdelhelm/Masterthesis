@@ -29,8 +29,8 @@ from ...sampling.hydraulic_conductivity import (
 from ...sampling.calibration import estimate_directional_variograms
 from ...sampling.spatial_diagnostics import log_field_spectrum
 from ...sampling.training_split_provenance import resolve_release25_training_split
-from ..distribution_options import add_distribution_target_arguments, distribution_target_from_args
-from ..reference_field_permeability import coarsen_reference
+from .distribution_options import add_distribution_target_arguments, distribution_target_from_args
+from .reference_field_permeability import coarsen_reference
 
 
 def _summary(values: np.ndarray) -> dict[str, object]:

@@ -14,7 +14,7 @@ Install the optional dependency once, then run from the repository root:
 
 ```bash
 python -m pip install -e ".[qrf]"
-subsurface-uq-quantile-forest \
+python -m subsurface_uq.experiments.legacy.quantile_forest_uq \
   --study-dir run_output/reference_study/RUN_4 \
   --case RUN_4_gaussian/truth-0000/balanced-000/n-0128 \
   --output-dir run_output/quantile_forest/RUN_4_gaussian_n128 \

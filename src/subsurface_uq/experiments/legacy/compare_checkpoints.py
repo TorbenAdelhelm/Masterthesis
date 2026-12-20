@@ -7,12 +7,12 @@ import tempfile
 
 import numpy as np
 
-from ..io import sha256_file
-from ..surrogates.frozen_temperature import load_frozen_temperature_model
-from ..surrogates.release25_runtime import PreparedLGCNNScenario
-from ..validation.temperature import (compare_temperature_fields, load_prepared_temperature_label,
+from ...io import sha256_file
+from ...surrogates.frozen_temperature import load_frozen_temperature_model
+from ...surrogates.release25_runtime import PreparedLGCNNScenario
+from ...validation.temperature import (compare_temperature_fields, load_prepared_temperature_label,
                                       prepared_run_tensor_path)
-from .reference_selection import reference_name
+from ..reference_selection import reference_name
 
 
 CONFIGS = {"realK": "frozen_temperature.by_reference.auto.example.yaml",

@@ -3,7 +3,12 @@
 This page links the thesis outline to the code. Methods live in the library
 packages under `src/subsurface_uq/`. The `thesis` package maps experiments E1–E5
 (Section 10.5) to the commands that produce their results. Earlier studies that
-are outside the thesis pipeline live in `experiments/legacy/`.
+are outside the thesis pipeline live in `experiments/legacy/` (run them with
+`python -m subsurface_uq.experiments.legacy.<module>`). `experiments/` itself keeps
+only what the thesis uses: E1 (`release25_empirical`), E2 (`release25_rq1`,
+`release25_gaussian_pce`), the synthetic-truth calibration of Section 9.6
+(`controlled_field_benchmark` and the modules it builds on), the HSIC screen
+(`ensemble_diagnostics`) and the dashboard's localized scan (`localized_scan`).
 
 ```bash
 subsurface-uq-thesis list          # experiments, chapters, commands and inputs

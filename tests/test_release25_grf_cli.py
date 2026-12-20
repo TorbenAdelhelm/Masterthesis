@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from subsurface_uq.experiments.release25_grf_mc import build_grf_map, build_parser
+from subsurface_uq.experiments.legacy.release25_grf_mc import build_grf_map, build_parser
 from subsurface_uq.sampling import (
     ConditionalKLLogGaussianPermeabilityMap,
     KLLogGaussianPermeabilityMap,

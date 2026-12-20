@@ -11,16 +11,16 @@ import numpy as np
 from numpy.lib.format import open_memmap
 import yaml
 
-from ..io import sha256_file,git_head,runtime_versions
-from ..sampling.controlled_fields import KnownMeanConditioner,physical_permeability
-from ..sampling.conditional_density import condition_prefixes
-from ..sampling.gstools_reference import GSToolsReferenceSpec,GSToolsReferenceFFTSampler
-from ..sampling.measurement_density import coverage_locations
-from ..surrogates.frozen_temperature import load_frozen_temperature_model
-from .structural_profiles import verify_artifact
-from .controlled_field_benchmark import seed_for,array_hash,_atomic,_commit,_completed,_verify
-from .reference_conditioning import _relative_path,_positive_integer,_identity
-from .reference_selection import profile_names,model_context,output_directory
+from ...io import sha256_file,git_head,runtime_versions
+from ...sampling.controlled_fields import KnownMeanConditioner,physical_permeability
+from ...sampling.conditional_density import condition_prefixes
+from ...sampling.gstools_reference import GSToolsReferenceSpec,GSToolsReferenceFFTSampler
+from ...sampling.measurement_density import coverage_locations
+from ...surrogates.frozen_temperature import load_frozen_temperature_model
+from ..structural_profiles import verify_artifact
+from ..controlled_field_benchmark import seed_for,array_hash,_atomic,_commit,_completed,_verify
+from ..reference_conditioning import _relative_path,_positive_integer,_identity
+from ..reference_selection import profile_names,model_context,output_directory
 
 
 _KEYS={'structural_profile_file','profile_name','measurement_counts','n_samples','candidate_stride_cells',
@@ -60,8 +60,8 @@ def load_config(path,*,reference_id=None):
         seed=seed_for(cfg['seed'],'observation-layout'),kind='balanced')
     system=KnownMeanConditioner(shape,spec,indices,mean_log10=law['mean_log10_k'],cell_size_m=5.)
     for file in [source,_relative_path(cfg['model_config'],source.parent),
-                 Path(__file__).parents[1]/'visualization/conditional_density_report.html',
-                 *sorted(Path(__file__).parents[1].rglob('*.py'))]:
+                 Path(__file__).parents[2]/'visualization/conditional_density_report.html',
+                 *sorted(Path(__file__).parents[2].rglob('*.py'))]:
         files[str(file)]=sha256_file(file)
     return source,cfg,artifact,files,system,design
 
@@ -208,7 +208,7 @@ def run(config_path,output_dir,stage='all',*,model_factory=load_frozen_temperatu
             raise ValueError('missing verified native inputs or hidden reference')
         for n in cfg['measurement_counts']:
             if not _completed(output/f'n-{n:04d}','temperature_files.json'):raise ValueError('missing verified temperature results')
-        from ..visualization.conditional_density import report
+        from ...visualization.conditional_density import report
         report(cfg,manifest,output)
     _check_sources(manifest,files)
     return manifest

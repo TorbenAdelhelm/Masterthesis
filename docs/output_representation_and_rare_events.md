@@ -7,7 +7,7 @@ observation counts remain separate cases.
 ## 1. Held-out output representation
 
 ```bash
-python -m subsurface_uq.experiments.output_representation \
+python -m subsurface_uq.experiments.legacy.output_representation \
   --study-dir run_output/reference_study/RUN_4 \
   --case RUN_4_gaussian/truth-0000/balanced-000/n-0128 \
   --output-dir run_output/output_representation/RUN_4_gaussian_n128 \
@@ -101,7 +101,7 @@ fields or new LGCNN evaluations.
 This separate command plans a real LGCNN comparison:
 
 ```bash
-python -m subsurface_uq.experiments.rare_event_importance \
+python -m subsurface_uq.experiments.legacy.rare_event_importance \
   --study-dir run_output/reference_study/RUN_4 \
   --case RUN_4_gaussian/truth-0000/balanced-000/n-0128 \
   --output-dir run_output/rare_event/RUN_4_gaussian_n128 \

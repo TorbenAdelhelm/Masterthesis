@@ -15,10 +15,10 @@ from scipy.linalg import solve_triangular
 from scipy.stats import binom, binomtest
 import yaml
 
-from ..io import git_head, runtime_versions, sha256_file
-from ..sampling.gstools_reference import GSToolsReferenceFFTSampler, GSToolsReferenceSpec
-from ..sampling.covariance_reconstruction import OrdinaryKrigingSystem, covariance_locations
-from .reference_conditioning import _identity, _name, _positive_integer, _relative_path, _seed, _write
+from ...io import git_head, runtime_versions, sha256_file
+from ...sampling.gstools_reference import GSToolsReferenceFFTSampler, GSToolsReferenceSpec
+from ...sampling.covariance_reconstruction import OrdinaryKrigingSystem, covariance_locations
+from ..reference_conditioning import _identity, _name, _positive_integer, _relative_path, _seed, _write
 
 
 def quantile_interval(values, probability=.95, confidence=.95):
@@ -230,10 +230,10 @@ def run(config_path, output):
     if output.exists():
         raise ValueError("output already exists; choose a fresh directory")
     output.mkdir(parents=True)
-    impl_paths=[Path(__file__),Path(__file__).parents[1]/"sampling"/"covariance_reconstruction.py",Path(__file__).parents[1]/"sampling"/"gstools_reference.py"]
-    impl={str(p.relative_to(Path(__file__).parents[1])).replace("\\","/"):sha256_file(p) for p in impl_paths}
+    impl_paths=[Path(__file__),Path(__file__).parents[2]/"sampling"/"covariance_reconstruction.py",Path(__file__).parents[2]/"sampling"/"gstools_reference.py"]
+    impl={str(p.relative_to(Path(__file__).parents[2])).replace("\\","/"):sha256_file(p) for p in impl_paths}
     manifest={"status":"running","config":cfg,"config_sha256":sha256_file(source),"implementation_sha256":impl,
-        "git_head":git_head(Path(__file__).resolve().parents[3]),"runtime":runtime_versions(),"reference_mean_used":False,
+        "git_head":git_head(Path(__file__).resolve().parents[4]),"runtime":runtime_versions(),"reference_mean_used":False,
         "git_head_context":"base checkout revision; implementation_sha256 identifies executed source including working-tree edits",
         "measurement_error_variance":0.,"zero_measurements":"undefined with an unknown constant mean and flat prior",
         "scope":"full-domain point-sampled reconstruction benchmark; no LGCNN queries or historical borehole inference",
@@ -300,7 +300,7 @@ def run(config_path, output):
     with (output/"stopping_counts.csv").open("w",newline="",encoding="utf-8") as handle:
         writer=csv.DictWriter(handle,fieldnames=list(all_rows[0]));writer.writeheader();writer.writerows(all_rows)
     if (sha256_file(source)!=manifest["config_sha256"] or any(sha256_file(r["path"])!=r["sha256"] for r in refs.values())
-            or any(sha256_file(p)!=impl[str(p.relative_to(Path(__file__).parents[1])).replace("\\","/")] for p in impl_paths)):
+            or any(sha256_file(p)!=impl[str(p.relative_to(Path(__file__).parents[2])).replace("\\","/")] for p in impl_paths)):
         raise RuntimeError("configuration/reference/implementation changed during execution")
     files={str(p.relative_to(output)):sha256_file(p) for p in output.rglob("*") if p.is_file() and p.name!="manifest.json"}
     manifest.update(status="completed",artifact_sha256=files)

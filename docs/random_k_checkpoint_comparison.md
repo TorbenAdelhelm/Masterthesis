@@ -37,7 +37,7 @@ The DaRUS files are attributed to Julia Pelzer and distributed under CC BY 4.0. 
 Run from the repository root in the project Python environment. For downloaded ZIPs, use the directory containing them. Adding `--download` fetches missing files from DaRUS.
 
 ```powershell
-python -m subsurface_uq.experiments.install_random_k --archives "$env:USERPROFILE/Downloads" --download
+python -m subsurface_uq.experiments.legacy.install_random_k --archives "$env:USERPROFILE/Downloads" --download
 ```
 
 ## Run a paired comparison
@@ -46,16 +46,16 @@ The default pair is `5082-5080`. Each command writes physical temperature maps f
 
 ```powershell
 # Published synthetic input and the matching prepared PFLOTRAN temperature.
-python -m subsurface_uq.experiments.compare_checkpoints --scenario synthetic --run RUN_1 --out run_output/comparison_synthetic_1
+python -m subsurface_uq.experiments.legacy.compare_checkpoints --scenario synthetic --run RUN_1 --out run_output/comparison_synthetic_1
 
 # Historical input and the verified PFLOTRAN target from the historical recovery study.
-python -m subsurface_uq.experiments.compare_checkpoints --scenario historical --run RUN_4 --out run_output/comparison_historical_4
+python -m subsurface_uq.experiments.legacy.compare_checkpoints --scenario historical --run RUN_4 --out run_output/comparison_historical_4
 
 # Optional 5064 RUN_112 case, prepared separately on the archive branch.
-python -m subsurface_uq.experiments.compare_checkpoints --scenario 5064 --run RUN_112 --out run_output/comparison_5064_112
+python -m subsurface_uq.experiments.legacy.compare_checkpoints --scenario 5064 --run RUN_112 --out run_output/comparison_5064_112
 
 # First conditional draw, with the historical RUN_4 pump and pressure fields.
-python -m subsurface_uq.experiments.compare_checkpoints --scenario historical --run RUN_4 --fields run_output/run_recovery/RUN_4/inputs/exact/conditional_draws_m2.npy --indices 0 --out run_output/comparison_draw_4
+python -m subsurface_uq.experiments.legacy.compare_checkpoints --scenario historical --run RUN_4 --fields run_output/run_recovery/RUN_4/inputs/exact/conditional_draws_m2.npy --indices 0 --out run_output/comparison_draw_4
 ```
 
 Omit `--indices` to compare every member of a permeability stack. For new PFLOTRAN results, pass `--fields` and `--labels` together. Supply permeability in m² and temperature in °C, with one label per field in the same order, physical scenario, orientation and time. Labels can cover the full native grid or its centered crop. The historical benchmark requires the baseline files described in [Historical RUN recovery](historical_run_recovery.md). For other studies using the frozen-model loader, select `configs/frozen_temperature.random_k.by_reference.yaml` to run the synthetic-trained model on historical or prescribed operating conditions.
@@ -75,8 +75,8 @@ The [model and data audit](model_data_consistency.md) gives the case-group score
 The study uses the historical RUN_4 pressure and pump grid in both arms. The four draws in each input stack are scored separately. Omit `--indices` to evaluate each whole stack.
 
 ```powershell
-python -m subsurface_uq.experiments.compare_checkpoints --scenario historical --run RUN_4 --fields run_output/run_recovery/RUN_4/inputs/residual/conditional_draws_m2.npy --out run_output/lgcnn_pair_RUN_4/residual
-python -m subsurface_uq.experiments.compare_checkpoints --scenario historical --run RUN_4 --fields run_output/run_recovery/RUN_4/inputs/exact/conditional_draws_m2.npy --out run_output/lgcnn_pair_RUN_4/exact
+python -m subsurface_uq.experiments.legacy.compare_checkpoints --scenario historical --run RUN_4 --fields run_output/run_recovery/RUN_4/inputs/residual/conditional_draws_m2.npy --out run_output/lgcnn_pair_RUN_4/residual
+python -m subsurface_uq.experiments.legacy.compare_checkpoints --scenario historical --run RUN_4 --fields run_output/run_recovery/RUN_4/inputs/exact/conditional_draws_m2.npy --out run_output/lgcnn_pair_RUN_4/exact
 ```
 
 The observed ranges below cover all four draws on the common footprint at 27.5 years. The last column averages four within-draw RMS distances between the two maps.

@@ -19,7 +19,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
-from subsurface_uq.experiments.paired_5080 import RUNS, SHAPE
+from subsurface_uq.experiments.legacy.paired_5080 import RUNS, SHAPE
 from subsurface_uq.surrogates.frozen_temperature import load_frozen_temperature_model
 from subsurface_uq.surrogates.release25_runtime import Release25FixedFields
 

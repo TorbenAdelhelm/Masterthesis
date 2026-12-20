@@ -16,7 +16,7 @@ import numpy as np
 from scipy.stats import qmc
 import yaml
 
-from ..io import sha256_file
+from ...io import sha256_file
 from .reference_scenarios import run_matrix
 from .reference_field_diagnostics import validate_reference_fields, _load_criteria
 
@@ -367,7 +367,7 @@ def run_study(output_dir, *, config_path=None, matrix_manifest=None, scenario_id
         raise ValueError("scenario dimension exceeds scrambled Sobol limit; use MC or an explicit representation sensitivity")
     if shortlist_ids and (len(set(shortlist_ids)) != len(shortlist_ids) or set(shortlist_ids) - set(selected)):
         raise ValueError("shortlist IDs must be distinct IDs from the selected study")
-    package = Path(__file__).parents[1]
+    package = Path(__file__).parents[2]
     context = {"schema_version": 1, "source": _file(source or manifest_path),
         "matrix_manifest": _file(manifest_path), "artifacts": artifacts,
         "n_samples": count, "seed": design_seed, "method": method,

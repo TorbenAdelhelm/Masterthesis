@@ -67,7 +67,7 @@ To draw new local inputs and outputs, run Python from the repository root with `
 ```python
 from pathlib import Path
 import numpy as np
-from subsurface_uq.experiments.paired_pce_audit import load_fit
+from subsurface_uq.experiments.legacy.paired_pce_audit import load_fit
 
 copula, pce, _ = load_fit(Path("run_output/paired_pce_5080/results"))
 x = np.random.default_rng(42).standard_normal((32, copula.dimension))

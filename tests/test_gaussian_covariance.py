@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import yaml
 
-from subsurface_uq.experiments.reference_field_permeability import main
+from subsurface_uq.experiments.legacy.reference_field_permeability import main
 from subsurface_uq.pce import PolynomialChaosRegressor, iid_gaussian_design
 from subsurface_uq.rq1.config import load_rq1_config
 from subsurface_uq.sampling.coordinates import GaussianCoordinatePermeabilitySampler

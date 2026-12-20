@@ -83,7 +83,7 @@ def test_exact_tail_benchmark_is_reproducible_and_reduces_rmse():
 
 
 def test_report_is_heldout_and_preserves_source(tmp_path):
-    from subsurface_uq.experiments.output_representation import run
+    from subsurface_uq.experiments.legacy.output_representation import run
     study=tmp_path/'source';folder=study/'gaussian/truth-0000/n-0128';folder.mkdir(parents=True)
     rng=np.random.default_rng(80);a=rng.normal(size=(120,3));modes=rng.normal(size=(3,40))*.035
     fields=(10.8+a@modes).reshape(120,8,5)
@@ -103,7 +103,7 @@ def test_report_is_heldout_and_preserves_source(tmp_path):
 
 
 def test_native_importance_execution_preserves_constraints_and_resumes(tmp_path,monkeypatch):
-    from subsurface_uq.experiments import rare_event_importance as experiment
+    from subsurface_uq.experiments.legacy import rare_event_importance as experiment
     from subsurface_uq.surrogates import frozen_temperature
     study=tmp_path/'study';case=study/'law/n-0001';case.mkdir(parents=True)
     covariance=dict(family='exponential_radial',ell_row_m=12.,ell_col_m=15.,sigma_R=.2,center='median')

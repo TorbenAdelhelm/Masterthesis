@@ -10,8 +10,8 @@ from threadpoolctl import threadpool_limits
 
 from .paired_5080 import K_BOX, RUNS
 from .paired_pce_5080 import average, read_pairs, rmse, write_csv
-from ..pce.multifidelity import PairedHermitePCE
-from ..sampling.patch_copula import PatchCopula
+from ...pce.multifidelity import PairedHermitePCE
+from ...sampling.patch_copula import PatchCopula
 
 
 def load_fit(results):

@@ -3,7 +3,7 @@ import h5py
 import matplotlib.image as mpimg
 import numpy as np
 
-from subsurface_uq.experiments.realistic_permeability import build_parser
+from subsurface_uq.experiments.legacy.realistic_permeability import build_parser
 from subsurface_uq.visualization.realistic_permeability import save_permeability_field_png
 from subsurface_uq.sampling import (
     RadialExponentialPermeabilitySampler,

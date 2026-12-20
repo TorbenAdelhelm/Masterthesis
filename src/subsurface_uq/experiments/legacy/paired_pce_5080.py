@@ -10,10 +10,10 @@ import numpy as np
 from threadpoolctl import threadpool_limits
 
 from .paired_5080 import RUNS, K_BOX, T_BOX
-from ..io import sha256_file
-from ..sampling.patch_copula import PatchCopula
-from ..pce.basis import evaluate_orthonormal_hermite
-from ..pce.multifidelity import PairedHermitePCE
+from ...io import sha256_file
+from ...sampling.patch_copula import PatchCopula
+from ...pce.basis import evaluate_orthonormal_hermite
+from ...pce.multifidelity import PairedHermitePCE
 
 
 def write_csv(path, rows):

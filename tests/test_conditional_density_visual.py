@@ -10,7 +10,7 @@ from subsurface_uq.io import sha256_file
 from subsurface_uq.sampling.conditional_density import condition_prefixes
 from subsurface_uq.sampling.controlled_fields import KnownMeanConditioner,physical_permeability
 from subsurface_uq.sampling.gstools_reference import GSToolsReferenceFFTSampler,GSToolsReferenceSpec
-from subsurface_uq.experiments.conditional_density_visual import run,load_config
+from subsurface_uq.experiments.legacy.conditional_density_visual import run,load_config
 
 
 def test_streamed_prefixes_match_full_matheron_and_independent_covariance(tmp_path):
