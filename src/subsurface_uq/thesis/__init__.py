@@ -47,7 +47,9 @@ EXPERIMENTS: dict[str, Experiment] = {
             "(sampling.comparison_methods: [MC, RQMC, LHS]); "
             "subsurface-uq-release25-gaussian-pce --config configs/rq1.thesis.yaml --qoi roi --n-modes 24 "
             "--degree 2 --n-train 300 --n-validation 50 --output run_output/thesis/e2_pce/pce; "
-            "subsurface-uq-thesis run E2 run_output/thesis/e2_pce/pce.npz",
+            "subsurface-uq-thesis run E2 run_output/thesis/e2_pce/pce.npz; "
+            "variants (correlation length, boreholes): python -m subsurface_uq.thesis.e2_variants "
+            "(see docs/thesis_map.md)",
             "LGCNN assets for propagation; Sobol step needs only the saved PCE .npz",
         ),
         Experiment(

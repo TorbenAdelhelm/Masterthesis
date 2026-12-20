@@ -30,6 +30,14 @@ Design
     plume lengths of the n training runs, with run-level k features, and mixed
     over the same input fields. It is compared with the empirical quantiles of
     the n plume lengths against the truth runs (absolute error in m).
+  * Conditional calibration (thesis 9.6, 11.4): for ``--calibration-runs``
+    held-out truth runs and ``--calibration-pixels`` plume pixels each, the
+    forest's predictive distribution given that run's own k is scored against
+    the run's LGCNN output: coverage of the central 50 % and 90 % intervals,
+    PIT histogram and CRPS. The baseline is the per-pixel empirical
+    distribution of the n training runs, which ignores k; the CRPS skill score
+    ``1 - CRPS_qrf / CRPS_empirical`` says how much the k features sharpen the
+    prediction. Pixels of one run are correlated, so spreads are given over runs.
 
 Example (compute machine, after ``workflow.py --stage ensemble --n 1200``):
 
@@ -52,6 +60,7 @@ from pathlib import Path
 
 import numpy as np
 
+from ..statistics.calibration import quantile_forecast_scores
 from ..statistics.pixel_qrf import PixelGrid, PixelQRF, empirical_quantile_maps, reference_map
 from ..statistics.plume import plume_length_connected
 from ..statistics.quantile_forest import QuantileRegressionForest
@@ -183,6 +192,17 @@ def run(args) -> dict:
         windows[truth_ids], taus, threshold_T, plume, lengths[truth_ids], n_boot=args.truth_bootstrap, seed=args.seed
     )
     plume_rows: list[dict] = []
+    cal_rows: list[dict] = []
+    cal_pit: dict[str, dict[int, list]] = {"empirical": {}, "qrf": {}}
+    levels = np.round(np.arange(1, 100) / 100.0, 2)
+    cal_runs = truth_ids[: args.calibration_runs]
+    plume_pixels = np.flatnonzero(plume.ravel())
+    cal_rng = np.random.default_rng(args.seed + 1)
+    cal_pix = (
+        plume_pixels
+        if len(plume_pixels) <= args.calibration_pixels
+        else np.sort(cal_rng.choice(plume_pixels, args.calibration_pixels, replace=False))
+    )
 
     rows, examples = [], {}
     rng = np.random.default_rng(args.seed)
@@ -222,6 +242,12 @@ def run(args) -> dict:
                             abs_error_m=abs(float(ql[t] - truth_l[t])),
                         )
                     )
+            if rep == 0 and len(cal_runs) and len(cal_pix):
+                for method, scores in conditional_calibration(
+                    model, logk[cal_runs], windows[cal_runs], windows[train], cal_pix, levels
+                ).items():
+                    cal_pit[method][n] = scores["pit"].tolist()
+                    cal_rows.append(dict(budget=n, method=method, **scores["summary"]))
             seconds = time.perf_counter() - started
             for method, q, p in (("empirical", emp_q, emp_p), ("qrf", qrf_q, qrf_p)):
                 for t, tau in enumerate(taus):
@@ -267,6 +293,9 @@ def run(args) -> dict:
         plume=plume,
         plume_length_m=lengths[truth_ids],
         plume_rows=plume_rows,
+        calibration_rows=add_crps_skill(cal_rows),
+        calibration_pit=cal_pit,
+        calibration_design=dict(runs=len(cal_runs), pixels_per_run=len(cal_pix), levels=len(levels)),
         truth_noise=noise,
         taus=taus,
         n_total=n_total,
@@ -279,6 +308,44 @@ def run(args) -> dict:
             note="given reference field vs pixel-wise mean of the truth runs (nonlinearity gap)",
         ),
     )
+
+
+def conditional_calibration(model: PixelQRF, logk_runs, window_runs, train_windows, pixels, levels) -> dict[str, dict]:
+    """Score QRF and per-pixel empirical predictions on held-out runs at ``pixels``."""
+    forest, reference = model.forest, model.reference
+    if forest is None or reference is None:
+        raise RuntimeError("PixelQRF must be fitted first")
+    ref = reference.ravel()[pixels]
+    x = np.concatenate([model.grid.features(k, reference)[pixels] for k in logk_runs])
+    observed = np.concatenate([w.ravel()[pixels] - ref for w in window_runs])
+    qrf = forest.predict_quantiles(x, levels)
+    flat_train = np.asarray(train_windows, dtype=float).reshape(len(train_windows), -1)[:, pixels]
+    clim = (np.quantile(flat_train, levels, axis=0) - ref[None]).T
+    climatology = np.tile(clim, (len(logk_runs), 1))
+    out = {}
+    for method, quantiles in (("qrf", qrf), ("empirical", climatology)):
+        sc = quantile_forecast_scores(levels, quantiles, observed)
+        per_run = {k: v.reshape(len(logk_runs), len(pixels)).mean(axis=1) for k, v in sc.items() if k != "pit"}
+        out[method] = dict(
+            pit=np.round(sc["pit"], 4),
+            summary=dict(
+                coverage_50=float(per_run["covered_0.5"].mean()),
+                coverage_50_sd_over_runs=float(per_run["covered_0.5"].std(ddof=1)) if len(logk_runs) > 1 else 0.0,
+                coverage_90=float(per_run["covered_0.9"].mean()),
+                coverage_90_sd_over_runs=float(per_run["covered_0.9"].std(ddof=1)) if len(logk_runs) > 1 else 0.0,
+                crps_C=float(per_run["crps"].mean()),
+                crps_sd_over_runs_C=float(per_run["crps"].std(ddof=1)) if len(logk_runs) > 1 else 0.0,
+            ),
+        )
+    return out
+
+
+def add_crps_skill(rows: list[dict]) -> list[dict]:
+    base = {r["budget"]: r["crps_C"] for r in rows if r["method"] == "empirical"}
+    for r in rows:
+        ref = base.get(r["budget"])
+        r["crps_skill_vs_empirical"] = None if not ref else float(1.0 - r["crps_C"] / ref)
+    return rows
 
 
 def summarize(rows: list[dict]) -> list[dict]:
@@ -364,6 +431,19 @@ def figures(res: dict, out: Path, args) -> None:
     fig.savefig(out / "plume_length_vs_runs.png", dpi=170)
     plt.close(fig)
 
+    if res["calibration_rows"]:
+        n_big = max(args.budgets)
+        fig, axes = plt.subplots(1, 2, figsize=(7, 3), sharey=True)
+        for ax, method in zip(axes, ("empirical", "qrf"), strict=True):
+            pit = res["calibration_pit"][method].get(n_big, [])
+            ax.hist(pit, bins=10, range=(0, 1), density=True, color="tab:blue", alpha=0.8)
+            ax.axhline(1.0, color="k", ls="--", lw=1)
+            ax.set(title=f"PIT, {method}, n={n_big}", xlabel="PIT")
+        axes[0].set_ylabel("density")
+        fig.tight_layout()
+        fig.savefig(out / "pit_histogram.png", dpi=170)
+        plt.close(fig)
+
     n_small = min(args.budgets)
     ex = res["examples"][n_small]
     t_hi = len(res["taus"]) - 1
@@ -419,6 +499,8 @@ def main(argv=None) -> int:
     p.add_argument(
         "--truth-bootstrap", type=int, default=100, help="Bootstrap resamples of the truth runs for its noise floor"
     )
+    p.add_argument("--calibration-runs", type=int, default=50, help="Held-out truth runs for coverage, PIT and CRPS")
+    p.add_argument("--calibration-pixels", type=int, default=200, help="Plume pixels per held-out run")
     args = p.parse_args(argv)
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -429,6 +511,11 @@ def main(argv=None) -> int:
         w = csv.DictWriter(f, fieldnames=list(res["rows"][0]))
         w.writeheader()
         w.writerows(res["rows"])
+    if res["calibration_rows"]:
+        with (out / "calibration_metrics.csv").open("w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=list(res["calibration_rows"][0]))
+            w.writeheader()
+            w.writerows(res["calibration_rows"])
     with (out / "plume_length_metrics.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(res["plume_rows"][0]))
         w.writeheader()
@@ -449,6 +536,14 @@ def main(argv=None) -> int:
                     values=res["truth_noise"],
                 ),
                 plume_length_summary=summarize_plume(res["plume_rows"]),
+                calibration=dict(
+                    design=res["calibration_design"],
+                    note=(
+                        "QRF given each held-out run's own k vs. per-pixel empirical law of the training runs; "
+                        "means over runs of pixel averages; nominal coverage 0.5 and 0.9"
+                    ),
+                    rows=res["calibration_rows"],
+                ),
                 feature_importance=res["examples"].get("importance"),
                 plume_length_truth_m=dict(
                     threshold_C=args.threshold,
