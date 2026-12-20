@@ -21,6 +21,9 @@ earlier unconditioned ensemble. The ensemble stage also writes
 the kriging-mean field), the reference for ``subsurface-uq-thesis run E4
 --reference-field``.
 
+``--stage validate`` (also run after the ensemble stage) checks the stored fields
+against the input law without LGCNN (thesis 11.1): borehole values, histogram and
+variogram on the latent scale, in ``validation/sampling_validation.{json,png}``.
 The ensemble stage writes one ``ensemble/NNNN.npz`` per realization and skips
 existing files, so an interrupted run continues where it stopped. The final
 ``<out>.zip`` contains the report, numerical results and the 80 x 64 window of
@@ -204,6 +207,63 @@ def run_ensemble(args, out):
     print(f"Ensemble complete: {args.n} realizations in {folder}", flush=True)
 
 
+def validate_ensemble(args, out):
+    """Thesis 11.1: boreholes, histogram and variogram of the stored fields on the latent scale (no LGCNN)."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from scipy import stats
+    from subsurface_uq.sampling.ensemble_validation import validate_latent_ensemble
+    folder = out / "ensemble"
+    files = sorted(folder.glob("[0-9][0-9][0-9][0-9].npz"))
+    if len(files) < 2:
+        raise SystemExit(f"{folder} holds fewer than two realizations; run --stage ensemble first")
+    meta = json.loads((folder / "meta.json").read_text(encoding="utf-8")) if (folder / "meta.json").exists() else {}
+    scales = tuple(meta.get("scales_m", args.scales))
+    design = meta.get("boreholes")
+    files = files[: args.validation_fields]
+    log10k = np.stack([np.load(f)["log10k"] for f in files]).astype(np.float64)
+    latent = permeability_to_latent(10 ** log10k).astype(np.float32)
+    cells = np.zeros((0, 2), dtype=int) if not design else np.asarray(design["cells_rc"])
+    obs = [] if not design else permeability_to_latent(10 ** np.asarray(design["log10k"])).tolist()
+    report = validate_latent_ensemble(latent, cells, obs, cell_size_m=study.CELL, scales_m=scales)
+    report["log10k"] = dict(mean=float(log10k.mean()), sd=float(log10k.std(ddof=1)), target_mu=study.MU,
+                            target_sd=study.SD, target_bounds_log10=np.log10(study.BOUNDS).tolist(),
+                            files=[f.name for f in files])
+    target = out / "validation"
+    target.mkdir(exist_ok=True)
+    (target / "sampling_validation.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
+
+    fig, axes = plt.subplots(1, 3, figsize=(12, 3.4))
+    lo, hi = np.log10(study.BOUNDS)
+    axes[0].hist(log10k[:, ::4, ::4].ravel(), bins=60, range=(lo, hi), density=True, alpha=0.7, label="ensemble")
+    grid = np.linspace(lo, hi, 300)
+    a, b = (lo - study.MU) / study.SD, (hi - study.MU) / study.SD
+    axes[0].plot(grid, stats.truncnorm.pdf(grid, a, b, loc=study.MU, scale=study.SD), "k", label="target")
+    axes[0].set(xlabel="log10 k [m²]", ylabel="density", title="Histogram (all cells)")
+    axes[0].legend(frameon=False)
+    vario = report["variogram"]
+    for name, colour in (("rows", "tab:blue"), ("cols", "tab:orange")):
+        axes[1].plot(vario["lag_m"], vario[name]["empirical"], color=colour, label=f"ensemble, {name}")
+        axes[1].plot(vario["lag_m"], vario[name]["model"], color=colour, ls="--", label=f"model, {name}")
+    axes[1].set(xlabel="lag [m]", ylabel="semivariance (latent)", title="Variogram (far from boreholes)")
+    axes[1].legend(frameon=False, fontsize=7)
+    if design:
+        sd_map = latent.std(axis=0)
+        im = axes[2].imshow(sd_map, cmap="viridis", vmin=0, vmax=1)
+        axes[2].plot(cells[:, 1], cells[:, 0], "r+", ms=8)
+        fig.colorbar(im, ax=axes[2], shrink=0.8, label="latent SD")
+        axes[2].set_title(f"SD; boreholes max |residual| {report['boreholes']['max_abs_latent_residual']:.1e}")
+    axes[2].axis("off")
+    fig.tight_layout()
+    fig.savefig(target / "sampling_validation.png", dpi=170)
+    plt.close(fig)
+    status = report.get("boreholes", {}).get("status", "no boreholes")
+    print(f"Sampling validation ({len(files)} fields): boreholes {status}, KS {report['histogram']['ks_distance']:.3f}, "
+          f"variogram max |dev| {vario['max_abs_deviation']:.3f} -> {target}", flush=True)
+    return report
+
+
 def package(args, out):
     archive = out.with_suffix(".zip")
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
@@ -240,7 +300,9 @@ def main(argv=None):
     p.add_argument("--borehole-spacing", type=float, default=150.0, help="Minimum distance between boreholes in m")
     p.add_argument("--device", default="auto", help="auto, cpu, cuda or cuda:N")
     p.add_argument("--threads", type=int, default=4, help="Torch and forest threads")
-    p.add_argument("--stage", choices=["all", "ensemble", "analyze", "report"], default="all")
+    p.add_argument("--stage", choices=["all", "ensemble", "validate", "analyze", "report"], default="all")
+    p.add_argument("--validation-fields", type=int, default=100,
+                   help="Realizations read by the sampling validation (thesis 11.1)")
     p.add_argument("--zip-fields", action="store_true", help="Also put the full fields into the ZIP (~2.5 MB each)")
     args = p.parse_args(argv)
     for name in ("release25_repo", "cnn1_dir", "cnn2_dir"):
@@ -254,6 +316,8 @@ def main(argv=None):
     if args.stage in ("all", "ensemble"):
         check_assets(args)
         run_ensemble(args, out)
+    if args.stage in ("all", "ensemble", "validate"):
+        validate_ensemble(args, out)
     if args.stage in ("all", "analyze"):
         import qrf_analysis
         qrf_analysis.analyze(out, threads=args.threads)

@@ -178,6 +178,13 @@ def test_e4_pixel_qrf_runs_end_to_end_on_a_toy_ensemble(tmp_path):
     plume = {(r["method"], r["statistic"]) for r in result["plume_length_summary"]}
     assert ("qrf", "plume_length_q0.5") in plume and ("empirical", "plume_length_q0.9") in plume
     assert (out / "plume_length_vs_runs.png").is_file() and (out / "plume_length_metrics.csv").is_file()
+    # Conditional calibration on held-out runs.
+    cal = {r["method"]: r for r in result["calibration"]["rows"]}
+    assert set(cal) == {"empirical", "qrf"}
+    for row in cal.values():
+        assert 0.0 <= row["coverage_50"] <= row["coverage_90"] <= 1.0 and row["crps_C"] >= 0.0
+    assert cal["empirical"]["crps_skill_vs_empirical"] == 0.0
+    assert (out / "pit_histogram.png").is_file() and (out / "calibration_metrics.csv").is_file()
 
 
 def test_e4_rejects_too_few_mixture_fields(tmp_path):
@@ -282,3 +289,51 @@ def test_e2_pce_runs_from_the_thesis_config_and_feeds_sobol(tmp_path, monkeypatc
     with pytest.raises(SystemExit):
         pce_cli.main(["--config", str(config), "--qoi", "receptor:9", "--n-train", "5", "--n-validation", "2",
                       "--output", str(output)])
+
+
+def test_quantile_forecast_scores_are_calibrated_for_the_true_law_and_score_crps():
+    from scipy.stats import norm
+
+    from subsurface_uq.statistics.calibration import quantile_forecast_scores
+
+    rng = np.random.default_rng(11)
+    levels = np.round(np.arange(1, 100) / 100.0, 2)
+    y = rng.standard_normal(4000)
+    true_q = np.tile(norm.ppf(levels), (len(y), 1))
+    sc = quantile_forecast_scores(levels, true_q, y)
+    assert abs(sc["covered_0.5"].mean() - 0.5) < 0.03 and abs(sc["covered_0.9"].mean() - 0.9) < 0.02
+    hist = np.histogram(sc["pit"], bins=10, range=(0, 1))[0] / len(y)
+    assert np.all(np.abs(hist - 0.1) < 0.025)
+    exact = 1 / np.sqrt(np.pi)  # mean CRPS of N(0,1) forecasts for N(0,1) outcomes
+    assert abs(sc["crps"].mean() - exact) < 0.03
+    wide = quantile_forecast_scores(levels, 3 * true_q, y)
+    assert wide["covered_0.5"].mean() > 0.8 and wide["crps"].mean() > sc["crps"].mean()
+    with pytest.raises(ValueError):
+        quantile_forecast_scores([0.1, 0.9], true_q[:, :2], y)
+
+
+def test_e2_variants_summarize_spread_and_rank_a_noisier_ensemble_higher(tmp_path):
+    from subsurface_uq.thesis import e2_variants
+
+    rng = np.random.default_rng(8)
+    grid = _write_toy_ensemble(tmp_path / "calm", 30, rng)
+    calm_files = sorted((tmp_path / "calm" / "ensemble").glob("*.npz"))
+    (tmp_path / "wild" / "ensemble").mkdir(parents=True)
+    for i, f in enumerate(calm_files):  # same fields, extra output noise
+        with np.load(f) as d:
+            t = d["T"] + rng.normal(0.0, 0.5, d["T"].shape)
+            np.savez(tmp_path / "wild" / "ensemble" / f.name, log10k=d["log10k"], T=t)
+    out = tmp_path / "variants"
+    args = ["--out", str(out), "--threshold", "0.5", "--background", "10.0", "--window", *map(str, grid.window),
+            "--pump", *map(str, grid.pump), "--output-origin", "0", "0", "--borehole-region", "0", "10", "0", "10"]
+    code = e2_variants.main(
+        ["--ensemble", f"calm={tmp_path / 'calm'}", "--ensemble", f"wild={tmp_path / 'wild'}", *args]
+    )
+    assert code == 0
+    rows = {r["variant"]: r for r in json.loads((out / "variants.json").read_text(encoding="utf-8"))["variants"]}
+    assert rows["wild"]["output_sd_mean_C"] > rows["calm"]["output_sd_mean_C"]
+    assert rows["calm"]["input_sd_log10k_region"] == pytest.approx(rows["wild"]["input_sd_log10k_region"])
+    assert rows["calm"]["plume_length_q50_m"] > 0.0
+    assert (out / "variants_summary.png").is_file() and (out / "variants_sd_maps.png").is_file()
+    with pytest.raises(SystemExit):
+        e2_variants.main(["--ensemble", "nolabel", *args])

@@ -59,6 +59,14 @@ def test_conditioned_ensemble_honours_boreholes_and_writes_reference(tmp_path, m
     assert np.load(folder / "reference_kriging_mean_T.npy").shape == (244, 212)
     meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
     assert meta["boreholes"]["cells_rc"] == design["cells_rc"]
+    # Thesis 11.1: the validation stage reads the stored fields only.
+    args = _args(tmp_path, 4)
+    args.validation_fields = 2
+    report = workflow.validate_ensemble(args, tmp_path)
+    assert report["boreholes"]["status"] == "pass"
+    assert report["n_fields"] == 2 and len(report["variogram"]["rows"]["empirical"]) == 100
+    assert (tmp_path / "validation" / "sampling_validation.json").is_file()
+    assert (tmp_path / "validation" / "sampling_validation.png").is_file()
 
 
 def test_unconditioned_ensemble_matches_domain_study_and_rejects_mixing(tmp_path, monkeypatch, workflow):
