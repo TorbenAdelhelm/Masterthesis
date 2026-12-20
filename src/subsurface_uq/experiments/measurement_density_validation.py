@@ -4,7 +4,6 @@ from __future__ import annotations
 from dataclasses import asdict
 from pathlib import Path
 import csv
-import json
 
 import matplotlib
 matplotlib.use("Agg")

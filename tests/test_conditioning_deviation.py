@@ -1,12 +1,10 @@
-from pathlib import Path
-import json
 import numpy as np
 import pytest
 import yaml
 
 pytest.importorskip("gstools")
 
-from subsurface_uq.experiments.legacy.conditioning_deviation import cached_prior, conditional_blocks, measure_case, pairwise_rms, run_study
+from subsurface_uq.experiments.legacy.conditioning_deviation import cached_prior, conditional_blocks, measure_case, run_study
 from subsurface_uq.sampling.gstools_reference import GSToolsReferenceSpec, GSToolsReferenceFFTSampler
 from subsurface_uq.sampling.reference_conditioning import ConditionalReferenceFFTSampler, draw_reference_measurements
 

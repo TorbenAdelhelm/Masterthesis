@@ -13,7 +13,7 @@ from scipy.linalg import cho_factor, cho_solve
 from scipy.optimize import minimize
 from scipy.spatial.distance import cdist
 
-from ..sampling.calibration import calibrate_point_covariance_candidates, correlation_for_offsets
+from ..sampling.calibration import calibrate_point_covariance_candidates
 from ..sampling.exact_kriging import exact_simple_kriging_predict_points
 from ..sampling.measurement_density import gaussian_crps
 from .reconstruction import predictive_scores

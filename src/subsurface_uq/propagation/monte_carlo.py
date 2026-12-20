@@ -1,7 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Mapping, Sequence
 
 import numpy as np
 
@@ -63,10 +63,9 @@ class MonteCarloRunner:
             raise ValueError("n_samples must be positive or None")
 
         thresholds = tuple(float(value) for value in exceedance_thresholds)
-        if thresholds and background_temperature is None:
-            raise ValueError(
-                "background_temperature is required when exceedance thresholds are requested"
-            )
+        background = None if background_temperature is None else float(background_temperature)
+        if thresholds and background is None:
+            raise ValueError("background_temperature is required when exceedance thresholds are requested")
 
         field_accumulator = (
             FieldStatisticsAccumulator(ddof=ddof)
@@ -74,17 +73,15 @@ class MonteCarloRunner:
             else field_statistics_accumulator
         )
         if str(field_accumulator.name) != "field_statistics":
-            raise ValueError(
-                "field_statistics_accumulator must use name='field_statistics'"
-            )
+            raise ValueError("field_statistics_accumulator must use name='field_statistics'")
 
         configured: list[TemperatureAccumulator] = [field_accumulator]
         configured.extend(accumulators)
-        if thresholds:
+        if thresholds and background is not None:
             configured.append(
                 ExceedanceProbabilityAccumulator(
                     thresholds,
-                    background_temperature=float(background_temperature),
+                    background_temperature=background,
                 )
             )
 
@@ -100,9 +97,7 @@ class MonteCarloRunner:
         for permeability_batch in self.sampler:
             batch = np.asarray(permeability_batch)
             if batch.ndim != 3:
-                raise ValueError(
-                    f"sampler must yield [B,H,W], got {batch.shape}"
-                )
+                raise ValueError(f"sampler must yield [B,H,W], got {batch.shape}")
             if n_samples is not None:
                 remaining = n_samples - seen
                 if remaining <= 0:
@@ -121,8 +116,7 @@ class MonteCarloRunner:
                 )
             if temperatures.ndim != 3 or temperatures.shape[0] != batch.shape[0]:
                 raise ValueError(
-                    "surrogate batch output must have shape [B,H,W]; "
-                    f"got {temperatures.shape} for input {batch.shape}"
+                    f"surrogate batch output must have shape [B,H,W]; got {temperatures.shape} for input {batch.shape}"
                 )
 
             for accumulator in configured:
@@ -140,9 +134,7 @@ class MonteCarloRunner:
             raise TypeError("field_statistics accumulator returned an unexpected result type")
 
         exceedance_summary = finalized.get("exceedance")
-        if exceedance_summary is not None and not isinstance(
-            exceedance_summary, ExceedanceStatistics
-        ):
+        if exceedance_summary is not None and not isinstance(exceedance_summary, ExceedanceStatistics):
             raise TypeError("exceedance accumulator returned an unexpected result type")
 
         samples = None if stored is None else np.concatenate(stored, axis=0)
@@ -154,16 +146,8 @@ class MonteCarloRunner:
             minimum=summary.minimum,
             maximum=summary.maximum,
             samples=samples,
-            exceedance_thresholds=(
-                () if exceedance_summary is None else exceedance_summary.thresholds
-            ),
-            exceedance_probabilities=(
-                None
-                if exceedance_summary is None
-                else exceedance_summary.probabilities
-            ),
-            background_temperature=(
-                None if exceedance_summary is None else float(background_temperature)
-            ),
+            exceedance_thresholds=(() if exceedance_summary is None else exceedance_summary.thresholds),
+            exceedance_probabilities=(None if exceedance_summary is None else exceedance_summary.probabilities),
+            background_temperature=(None if exceedance_summary is None else background),
             accumulator_results=finalized,
         )

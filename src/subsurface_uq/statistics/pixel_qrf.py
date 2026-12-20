@@ -72,14 +72,16 @@ class PixelGrid:
         """Cut the window from output-grid temperature fields ``[...,H,W]``."""
         r0, r1, c0, c1 = self.window
         orow, ocol = self.output_origin
-        return np.asarray(temperature)[..., r0 - orow:r1 - orow, c0 - ocol:c1 - ocol]
+        return np.asarray(temperature)[..., r0 - orow : r1 - orow, c0 - ocol : c1 - ocol]
 
     @property
     def feature_names(self) -> list[str]:
         size = lambda r: (2 * r + 1) * self.cell_size_m  # noqa: E731
-        return (["downstream_m", "cross_flow_m", "distance_m", "log10_k", "log10_k_pump"]
-                + [f"mean_log10_k_{size(r):g}m" for r in self.radii]
-                + ["path_mean_log10_k", "reference_T"])
+        return (
+            ["downstream_m", "cross_flow_m", "distance_m", "log10_k", "log10_k_pump"]
+            + [f"mean_log10_k_{size(r):g}m" for r in self.radii]
+            + ["path_mean_log10_k", "reference_T"]
+        )
 
     def _geometry(self) -> tuple[Array, Array, Array, Array, Array]:
         r0, r1, c0, c1 = self.window
@@ -121,8 +123,7 @@ def reference_map(windows: Array, kind: str = "mean") -> Array:
 
 def empirical_quantile_maps(windows: Array, taus) -> Array:
     """Per-pixel empirical quantiles ``[len(taus),h,w]``, the plain MC baseline."""
-    return np.quantile(np.asarray(windows, dtype=np.float64), np.asarray(taus, dtype=float),
-                       axis=0, method="linear")
+    return np.quantile(np.asarray(windows, dtype=np.float64), np.asarray(taus, dtype=float), axis=0, method="linear")
 
 
 @dataclass
@@ -138,7 +139,7 @@ class PixelQRF:
     forest: QuantileRegressionForest | None = field(default=None, init=False, repr=False)
     reference: Array | None = field(default=None, init=False, repr=False)
 
-    def fit(self, log10_k: Array, temperature_windows: Array, reference: Array) -> "PixelQRF":
+    def fit(self, log10_k: Array, temperature_windows: Array, reference: Array) -> PixelQRF:
         """Fit on ``n`` runs: ``log10_k [n,H_in,W_in]``, ``temperature_windows [n,h,w]``."""
         lk = np.asarray(log10_k)
         tw = np.asarray(temperature_windows, dtype=np.float64)
@@ -148,29 +149,32 @@ class PixelQRF:
         rng = np.random.default_rng(self.random_state)
         per_run = min(int(self.pixels_per_run), self.grid.n_pixels)
         xs, ys = [], []
-        for k, t in zip(lk, tw):
+        for k, t in zip(lk, tw, strict=True):
             rows = rng.choice(self.grid.n_pixels, size=per_run, replace=False)
             xs.append(self.grid.features(k, self.reference)[rows])
             ys.append((t - self.reference).ravel()[rows])
         self.forest = QuantileRegressionForest(
-            n_estimators=self.n_estimators, min_samples_leaf=self.min_samples_leaf,
-            random_state=self.random_state, n_jobs=self.n_jobs,
+            n_estimators=self.n_estimators,
+            min_samples_leaf=self.min_samples_leaf,
+            random_state=self.random_state,
+            n_jobs=self.n_jobs,
         ).fit(np.concatenate(xs), np.concatenate(ys))
         return self
 
-    def _check(self) -> QuantileRegressionForest:
+    def _fitted(self) -> tuple[QuantileRegressionForest, Array]:
         if self.forest is None or self.reference is None:
             raise RuntimeError("PixelQRF must be fitted first")
-        return self.forest
+        return self.forest, self.reference
 
     def conditional_quantile_maps(self, log10_k: Array, taus) -> Array:
         """Absolute-temperature quantiles given one input field, ``[len(taus),h,w]``."""
-        forest = self._check()
-        q = forest.predict_quantiles(self.grid.features(log10_k, self.reference), taus)
-        return q.T.reshape(-1, *self.grid.shape) + self.reference[None]
+        forest, reference = self._fitted()
+        q = forest.predict_quantiles(self.grid.features(log10_k, reference), taus)
+        return q.T.reshape(-1, *self.grid.shape) + reference[None]
 
     def _feature_stack(self, log10_k_fields: Array) -> Array:
-        return np.stack([self.grid.features(k, self.reference) for k in np.asarray(log10_k_fields)])
+        _, reference = self._fitted()
+        return np.stack([self.grid.features(k, reference) for k in np.asarray(log10_k_fields)])
 
     def marginal_quantile_maps(self, log10_k_fields: Array, taus, *, pixel_chunk: int = 16) -> Array:
         """Marginal absolute-temperature quantiles ``[len(taus),h,w]``.
@@ -178,7 +182,7 @@ class PixelQRF:
         Mixture of the conditional distributions over ``log10_k_fields
         [M,H_in,W_in]``, which need no LGCNN run.
         """
-        forest = self._check()
+        forest, reference = self._fitted()
         taus = np.asarray(taus, dtype=float)
         feats = self._feature_stack(log10_k_fields)
         m, p, f = feats.shape
@@ -188,18 +192,18 @@ class PixelQRF:
             x = feats[:, start:stop].transpose(1, 0, 2).reshape(-1, f)
             parts.append(forest.predict_pooled_quantiles(x, np.repeat(np.arange(stop - start), m), taus))
         q = np.concatenate(parts, axis=0)
-        return q.T.reshape(len(taus), *self.grid.shape) + self.reference[None]
+        return q.T.reshape(len(taus), *self.grid.shape) + reference[None]
 
-    def marginal_exceedance_map(self, log10_k_fields: Array, threshold_T: float, *,
-                                pixel_chunk: int = 16) -> Array:
+    def marginal_exceedance_map(self, log10_k_fields: Array, threshold_T: float, *, pixel_chunk: int = 16) -> Array:
         """``P(T > threshold_T)`` per pixel under the mixture, ``[h,w]``.
 
         On the ``dT`` scale the threshold differs per pixel:
         ``dT > threshold_T - T_ref(p)``.
         """
-        forest = self._check()
-        limits = threshold_T - self.reference.ravel()
+        forest, reference = self._fitted()
+        limits = threshold_T - reference.ravel()
         y_sorted = forest._y_sorted
+        assert y_sorted is not None
         feats = self._feature_stack(log10_k_fields)
         m, p, f = feats.shape
         out = np.zeros(p)

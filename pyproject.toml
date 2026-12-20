@@ -21,9 +21,10 @@ dependencies = [
 
 [project.optional-dependencies]
 perlin = ["noise>=1.2.2"]
-qrf = ["scikit-learn>=1.3"]
+qrf = ["scikit-learn>=1.3", "reportlab>=4.0", "Pillow>=10.0"]
 geostat = ["gstools>=1.7", "h5py>=3.9", "openpyxl>=3.1", "rasterio>=1.3"]
 test = ["pytest>=7.4", "scikit-learn>=1.3", "gstools>=1.7", "h5py>=3.9", "openpyxl>=3.1", "rasterio>=1.3"]
+lint = ["ruff>=0.6", "mypy>=1.10"]
 
 [project.scripts]
 subsurface-uq-release25 = "subsurface_uq.experiments.release25_empirical:main"
@@ -67,3 +68,34 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+
+# Linting and type checking. The whole repository is checked for Pyflakes errors
+# (unused imports and variables, undefined names). The thesis pipeline core, listed
+# in [tool.mypy] files, is held to the stricter rule set in CI:
+#   ruff check --select E,F,W,I,B,UP <core>;  ruff format --check <core>;  mypy
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["external", "run_output", "data", "models"]
+
+[tool.ruff.lint]
+select = ["F", "E9"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+mypy_path = "src"
+# Imported modules outside the core are analysed for types but not reported.
+follow_imports = "silent"
+files = [
+    "src/subsurface_uq/thesis",
+    "src/subsurface_uq/propagation",
+    "src/subsurface_uq/pce/sobol.py",
+    "src/subsurface_uq/sampling/lhs.py",
+    "src/subsurface_uq/sampling/conditional_gaussian.py",
+    "src/subsurface_uq/statistics/accumulators.py",
+    "src/subsurface_uq/statistics/pixel_qrf.py",
+    "src/subsurface_uq/statistics/plume.py",
+    "src/subsurface_uq/statistics/quantile_forest.py",
+    "examples/quickstart",
+]

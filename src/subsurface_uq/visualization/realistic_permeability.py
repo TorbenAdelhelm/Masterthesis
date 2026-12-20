@@ -601,7 +601,7 @@ def plot_generated_permeability_comparison(
     axes[0, 0].set_ylabel("projected y [m]")
     axes[0, 0].legend(loc="best")
 
-    image1 = axes[0, 1].imshow(
+    axes[0, 1].imshow(
         reference,
         origin="lower",
         extent=projected_extent,
@@ -626,7 +626,7 @@ def plot_generated_permeability_comparison(
     axes[0, 1].set_xlabel("projected x [m]")
     axes[0, 1].set_ylabel("projected y [m]")
 
-    image2 = axes[1, 0].imshow(
+    axes[1, 0].imshow(
         training_log,
         origin="lower",
         extent=local_extent,

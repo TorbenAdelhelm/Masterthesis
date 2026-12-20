@@ -17,7 +17,7 @@ from ..io import sha256_file,git_head,runtime_versions
 from ..sampling.gstools_reference import GSToolsReferenceSpec,GSToolsReferenceFFTSampler
 from ..sampling.controlled_fields import physical_permeability
 from ..sampling.structural_profiles import (fit_profile,area_matched_profile,structural_features,variogram_curves,
-    fitted_curves,DIRECTIONS)
+    DIRECTIONS)
 from .reference_conditioning import _relative_path,_name,_write,_identity,_positive_integer
 from .controlled_field_benchmark import seed_for,array_hash
 

@@ -7,6 +7,7 @@ writes ``sobol.json``, ``sobol.csv`` and a bar chart per file. No model runs.
 
     python -m subsurface_uq.thesis.e2_sobol run_output/pce/*.npz --out run_output/thesis/e2_sobol
 """
+
 from __future__ import annotations
 
 import argparse
@@ -27,6 +28,7 @@ def analyze(path: Path) -> dict:
 
 def plot(result: dict, destination: Path, top: int) -> None:
     import matplotlib
+
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
@@ -56,12 +58,14 @@ def main(argv=None) -> int:
         w = csv.writer(f)
         w.writerow(["source", "input", "first_order", "total"])
         for r in results:
-            for i, (s1, st) in enumerate(zip(r["first_order"], r["total"])):
+            for i, (s1, st) in enumerate(zip(r["first_order"], r["total"], strict=True)):
                 w.writerow([r["source"], f"xi{i + 1}", s1, st])
-    for r, path in zip(results, args.pce_results):
+    for r, path in zip(results, args.pce_results, strict=True):
         plot(r, args.out / f"{path.stem}_sobol.png", args.top)
-        print(f"{path.name}: variance {r['variance']:.4g}, interactions {r['interaction_share']:.1%}, "
-              f"top inputs {[i + 1 for i in r['ranking_by_total'][:3]]}")
+        print(
+            f"{path.name}: variance {r['variance']:.4g}, interactions {r['interaction_share']:.1%}, "
+            f"top inputs {[i + 1 for i in r['ranking_by_total'][:3]]}"
+        )
     return 0
 
 

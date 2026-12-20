@@ -553,7 +553,7 @@ def characterize_training_patch_distribution(
     remainder = max_patches % n_fields
     rows: list[dict[str, float]] = []
     counts: list[int] = []
-    for field_index, field in enumerate(values):
+    for field_index, sample in enumerate(values):
         requested = base + (1 if field_index < remainder else 0)
         requested = max(requested, 1)
         selected_indices = _evenly_spaced_indices(
@@ -562,7 +562,7 @@ def characterize_training_patch_distribution(
         counts.append(int(selected_indices.size))
         for patch_index in selected_indices:
             row, col = positions[int(patch_index)]
-            patch = field[
+            patch = sample[
                 row : row + int(box_size),
                 col : col + int(box_size),
             ]
@@ -606,10 +606,10 @@ class TrainingCompatibilityDiagnostics:
                 "generated field shape differs from the LGCNN training-input shape: "
                 f"{tuple(values.shape[1:])} != {self.profile.field_shape}"
             )
-        for field in values:
+        for sample in values:
             self._rows.append(
                 permeability_field_features(
-                    field,
+                    sample,
                     cell_size_m=self.profile.cell_size_m,
                     spatial_stride=self.profile.spatial_stride,
                 )
@@ -671,11 +671,11 @@ class TrainingPatchCompatibilityDiagnostics:
             len(positions),
             min(self.generated_patches_per_field, len(positions)),
         )
-        for field in values:
+        for sample in values:
             self._field_count += 1
             for patch_index in selected:
                 row, col = positions[int(patch_index)]
-                patch = field[
+                patch = sample[
                     row : row + self.profile.box_size,
                     col : col + self.profile.box_size,
                 ]

@@ -85,7 +85,7 @@ def score_run(root,out,run):
     downstream=plume&~near
     high=np.quantile(crop,.75)
     reference=describe(ref,near,plume,high)
-    base_scores=temperature_metrics(bp,truth)
+    temperature_metrics(bp,truth)  # validates the baseline prediction
     cells=np.asarray(inputs["cells_rc"])
     well_ref=rms(ref[tuple(cells.T)]-np.asarray(inputs["logs"]))
     def row(arm,i,descr,t,kerr,ne,kpl,welle):

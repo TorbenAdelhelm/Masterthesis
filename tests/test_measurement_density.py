@@ -1,9 +1,7 @@
 import json
-from pathlib import Path
 
 import numpy as np
 import pytest
-from scipy.stats import norm
 import yaml
 
 from subsurface_uq.io import sha256_file

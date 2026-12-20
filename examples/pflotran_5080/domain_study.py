@@ -280,7 +280,7 @@ def check_report_options(args):
         raise ValueError("Both temperature tolerances must be finite and positive")
     if args.plot:
         try:
-            import matplotlib.figure
+            import matplotlib.figure  # noqa: F401  (availability check)
         except ImportError as exc:
             raise RuntimeError("Install matplotlib for --plot or omit this flag") from exc
 

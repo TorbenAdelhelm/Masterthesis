@@ -156,7 +156,8 @@ def load_release25_raw_permeability_dataset(
         settings = yaml.safe_load(handle)
     if not isinstance(settings, dict):
         raise ValueError("settings.yaml must contain a mapping")
-    shape = _raw_grid_shape(settings, cell_size_m=cell_size_m)
+    _raw_grid_shape(  # validates the grid settings
+        settings, cell_size_m=cell_size_m)
 
     runs: list[tuple[int, str, Path]] = []
     for folder in root.iterdir():

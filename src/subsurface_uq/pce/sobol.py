@@ -62,9 +62,7 @@ def sobol_from_coefficients(multi_indices: Array, coefficients: Array) -> SobolI
         zeros = np.zeros(dimension)
         return SobolIndices(first_order=zeros, total=zeros.copy(), variance=0.0)
     n_active = np.count_nonzero(active, axis=1)
-    first = np.array([
-        np.sum(squared[active[:, i] & (n_active == 1)]) for i in range(dimension)
-    ]) / variance
+    first = np.array([np.sum(squared[active[:, i] & (n_active == 1)]) for i in range(dimension)]) / variance
     total = np.array([np.sum(squared[active[:, i]]) for i in range(dimension)]) / variance
     return SobolIndices(first_order=first, total=total, variance=variance)
 
