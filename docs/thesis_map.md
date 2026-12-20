@@ -67,6 +67,22 @@ The PCE step of E2 reads input law, scenario and QoI cells from the same config.
 Exact conditioning on the four boreholes leaves `modes − 4` posterior coordinates;
 a degree-2 PCE on 24 modes has 231 terms, on all 70 modes 2 278 terms.
 
+### UQ report: GRF and all QoIs as one PDF
+
+After the E4 ensemble stage, one command writes `uq_report.pdf` (plus
+`qoi_summary.csv`/`.json` and a ZIP) with the conditioned GRF input, its validation,
+temperature mean/SD/quantile maps, exceedance maps for 0.1 °C and 1 °C with their
+Monte Carlo error, the receptor distributions and fan charts, plume length, ROI mean
+warming, maximum warming and the area above 1 °C, each with the convergence of its
+quantiles against n:
+
+```bash
+python -m subsurface_uq.thesis.uq_report --ensemble run_output/qrf_5080 --out run_output/thesis/uq_report
+```
+
+With 1 200 runs the standard error of every exceedance probability is at most
+0.5/√1200 ≈ 0.014. The report takes a few minutes and needs no LGCNN.
+
 ### E2 variants: correlation length and borehole count
 
 Section 11.2 asks how the output spread depends on the correlation length and the

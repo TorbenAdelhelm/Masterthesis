@@ -78,3 +78,19 @@ def test_unconditioned_ensemble_matches_domain_study_and_rejects_mixing(tmp_path
     assert not (tmp_path / "ensemble" / "boreholes.json").exists()
     with pytest.raises(ValueError, match="different ensemble"):
         workflow.run_ensemble(_args(tmp_path, 4), tmp_path)
+
+
+def test_uq_report_builds_the_pdf_from_a_conditioned_ensemble(tmp_path, monkeypatch, workflow):
+    from subsurface_uq.thesis import uq_report
+
+    _patch_model(monkeypatch, workflow)
+    args = _args(tmp_path, 4)
+    args.n = 12
+    workflow.run_ensemble(args, tmp_path)
+    out = tmp_path / "report"
+    assert uq_report.main(["--ensemble", str(tmp_path), "--out", str(out), "--validation-fields", "12"]) == 0
+    assert (out / "uq_report.pdf").stat().st_size > 50_000 and (tmp_path / "report.zip").is_file()
+    summary = json.loads((out / "qoi_summary.json").read_text(encoding="utf-8"))
+    assert summary["n"] == 12 and len(summary["qois"]) == 8
+    assert summary["grf_validation"]["boreholes"]["status"] == "pass"
+    assert set(summary["exceedance"]) == {"P(dT>0.1)>=0.5_area_m2", "P(dT>1)>=0.5_area_m2"}
