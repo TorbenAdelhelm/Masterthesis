@@ -19,8 +19,8 @@ exactly as for the scrambled Sobol sampler.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Iterator
 
 import numpy as np
 from scipy.stats import norm
@@ -121,8 +121,7 @@ class NestedLatinHypercubeGaussianPermeabilitySampler:
         }
 
     def coordinates(self) -> Array:
-        uniform = nested_latin_hypercube(
-            self.n_initial, self.n_samples, int(self.field_map.dimension), seed=self.seed)
+        uniform = nested_latin_hypercube(self.n_initial, self.n_samples, int(self.field_map.dimension), seed=self.seed)
         uniform = np.clip(uniform, np.nextafter(0.0, 1.0), np.nextafter(1.0, 0.0))
         return np.asarray(norm.ppf(uniform), dtype=np.float64)
 
@@ -134,8 +133,8 @@ class NestedLatinHypercubeGaussianPermeabilitySampler:
             expected = (stop - start, *self.field_map.field_shape)
             if fields.shape != expected:
                 raise ValueError(
-                    "stochastic permeability map returned an unexpected shape; "
-                    f"expected {expected}, got {fields.shape}")
+                    f"stochastic permeability map returned an unexpected shape; expected {expected}, got {fields.shape}"
+                )
             if not np.all(np.isfinite(fields)) or np.any(fields <= 0.0):
                 raise ValueError("permeability realizations must be finite and positive")
             yield fields

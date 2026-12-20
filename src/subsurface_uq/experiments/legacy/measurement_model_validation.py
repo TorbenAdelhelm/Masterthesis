@@ -17,13 +17,13 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 from scipy.spatial.distance import cdist
-from scipy.special import ndtr, ndtri
+from scipy.special import ndtri
 import yaml
 
 from ...io import sha256_file, git_head, runtime_versions
 from ...sampling.munich_measurements import load_munich_hydraulic_conductivity_measurements
 from ...validation.measurement_model import (MODELS, spatial_partition, development_cv, fit_model,
-    spatial_scores, paired_block_bootstrap, block_coordinates)
+    spatial_scores, paired_block_bootstrap)
 from ...validation.reconstruction import predictive_scores
 from ..reference_conditioning import _identity, _relative_path, _write, _positive_integer
 
@@ -296,7 +296,7 @@ def figure(cfg,output):
 def report(cfg,output,manifest):
     if not complete(output,"evaluation_files.json"):
         raise ValueError("complete held-out evaluation before reporting")
-    qc=json.loads((output/"measurement_qc.json").read_text());dev=json.loads((output/"development.json").read_text());h=json.loads((output/"holdout.json").read_text())
+    qc=json.loads((output/"measurement_qc.json").read_text());h=json.loads((output/"holdout.json").read_text())
     figure(cfg,output)
     lines=["# Measurement-derived input model validation","",f"Study: `{manifest['study_id']}`.","",
         f"Retained {qc['n_retained']} real conductivity records at {qc['n_unique_locations']} unique locations.",

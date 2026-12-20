@@ -6,6 +6,28 @@ on:
   pull_request:
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install linters
+        run: python -m pip install "ruff==0.17.8" "mypy==2.5.0" numpy scipy matplotlib
+      - name: Pyflakes errors in the whole repository
+        run: ruff check .
+      - name: Stricter rules and formatting for the thesis pipeline core
+        run: |
+          CORE="src/subsurface_uq/thesis src/subsurface_uq/propagation src/subsurface_uq/pce/sobol.py src/subsurface_uq/sampling/lhs.py src/subsurface_uq/sampling/conditional_gaussian.py src/subsurface_uq/statistics/accumulators.py src/subsurface_uq/statistics/pixel_qrf.py src/subsurface_uq/statistics/plume.py src/subsurface_uq/statistics/quantile_forest.py examples/quickstart"
+          ruff check --select E,F,W,I,B,UP $CORE
+          ruff format --check $CORE
+      - name: Type check the thesis pipeline core
+        run: mypy
+
   pytest:
     runs-on: ubuntu-latest
     strategy:
@@ -47,6 +69,8 @@ jobs:
           subsurface-uq-localized-scan --help
           subsurface-uq-quantile-forest --help
           subsurface-uq-thesis list
+          python examples/quickstart/run.py --n 100 --out run_output/quickstart
+          python examples/qrf_5080/workflow.py --help
           python -m subsurface_uq.thesis.e4_pixel_qrf --help
           python examples/pflotran_5080/run.py --prepare-only
           python examples/pflotran_5080/quantile_forest.py fit-pairs --help

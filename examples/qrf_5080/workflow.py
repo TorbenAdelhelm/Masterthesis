@@ -10,6 +10,17 @@ external/release25-repo/Heat-Plume-Prediction); relative paths
 resolve against --asset-root (for example run_output/gaussian-assets).
 Override single folders with --cnn1-dir, --cnn2-dir and --release25-repo.
 
+Input model: log10 K is a truncated normal over a Gaussian field (250 m by default).
+By default every realization is conditioned on synthetic boreholes: ``--boreholes``
+cells are drawn from one hidden "true" field of the same prior (seed
+``--borehole-seed``) inside ``--borehole-region`` around the pumps, and each
+unconditional field is conditioned on them by kriging the residual
+(``subsurface_uq.sampling.conditional_gaussian``). ``--boreholes 0`` reproduces the
+earlier unconditioned ensemble. The ensemble stage also writes
+``ensemble/boreholes.json`` and ``ensemble/reference_kriging_mean_T.npy`` (LGCNN on
+the kriging-mean field), the reference for ``subsurface-uq-thesis run E4
+--reference-field``.
+
 The ensemble stage writes one ``ensemble/NNNN.npz`` per realization and skips
 existing files, so an interrupted run continues where it stopped. The final
 ``<out>.zip`` contains the report, numerical results and the 80 x 64 window of
@@ -40,6 +51,62 @@ OUTPUT_ORIGIN = 166                       # 5080 output crop in input coordinate
 # p(0,0) of the full 2560 grid 910258.625 Pa; the 576 x 544 parent starts at row 992.
 PRESSURE_00_PA = 910258.625 - 147.06 * 992
 GRADIENT_RC_PA_PER_M = [-147.06 / 5.0, 0.0]
+
+
+def latent_to_permeability(z):
+    """Truncated-normal log10 K from a standard normal latent field (as domain_study.permeability)."""
+    from scipy.special import ndtr, ndtri
+    lo, hi = ndtr((np.log10(study.BOUNDS) - study.MU) / study.SD)
+    scores = ndtri(lo + (hi - lo) * ndtr(z))
+    return np.clip(10 ** (study.MU + study.SD * scores), *study.BOUNDS)
+
+
+def permeability_to_latent(k):
+    """Inverse of latent_to_permeability, used to map borehole values to the latent scale."""
+    from scipy.special import ndtr, ndtri
+    lo, hi = ndtr((np.log10(study.BOUNDS) - study.MU) / study.SD)
+    u = ndtr((np.log10(k) - study.MU) / study.SD)
+    return ndtri(np.clip((u - lo) / (hi - lo), 1e-12, 1 - 1e-12))
+
+
+def borehole_design(args):
+    """Synthetic boreholes: cells of one hidden field drawn from the same prior, or None."""
+    if args.boreholes == 0:
+        return None
+    from subsurface_uq.sampling.boreholes import sample_borehole_observations
+    truth = study.permeability(tuple(args.scales), args.borehole_seed)
+    r0, r1, c0, c1 = args.borehole_region
+    obs = sample_borehole_observations(truth[r0:r1, c0:c1], n_boreholes=args.boreholes, seed=args.borehole_seed,
+                                       min_spacing_cells=args.borehole_spacing / study.CELL)
+    cells = obs.indices + np.array([r0, c0])
+    return dict(truth_seed=args.borehole_seed, region_rc=list(args.borehole_region),
+                min_spacing_m=args.borehole_spacing, cells_rc=cells.astype(int).tolist(),
+                log10k=[float(v) for v in np.log10(truth[cells[:, 0], cells[:, 1]])])
+
+
+def make_conditioner(args, design):
+    from subsurface_uq.sampling.conditional_gaussian import KrigingConditioner
+    cells = np.asarray(design["cells_rc"])
+    return KrigingConditioner(SHAPE, study.CELL, tuple(args.scales), cells,
+                              permeability_to_latent(10 ** np.asarray(design["log10k"])))
+
+
+def realization(args, conditioner, seed):
+    """One permeability field; the latent draw for a seed is the same with and without conditioning."""
+    if conditioner is None:
+        return study.permeability(tuple(args.scales), seed)
+    z = study.gaussian(SHAPE, tuple(args.scales), np.random.default_rng(seed))
+    return latent_to_permeability(conditioner.condition(z))
+
+
+def git_commit(folder):
+    """Commit of a git checkout (for the release25 code), or None."""
+    import subprocess
+    try:
+        return subprocess.run(["git", "-C", str(folder), "rev-parse", "HEAD"], capture_output=True, text=True,
+                              check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
 
 
 def sha256(path):
@@ -95,27 +162,38 @@ def run_ensemble(args, out):
     from subsurface_uq.surrogates.release25_runtime import _checkpoint
     folder = out / "ensemble"
     folder.mkdir(parents=True, exist_ok=True)
+    design = borehole_design(args)
     settings = dict(n=args.n, scales_m=list(args.scales), seed_offset=args.seed_offset, mu=study.MU, sd=study.SD,
-                    bounds=list(study.BOUNDS), shape=list(SHAPE), conditions=conditions(),
+                    bounds=list(study.BOUNDS), shape=list(SHAPE), conditions=conditions(), boreholes=design,
                     cnn1_model_sha256=sha256(_checkpoint(Path(args.cnn1_dir))),
                     cnn2_model_sha256=sha256(_checkpoint(Path(args.cnn2_dir))))
     meta_path = folder / "meta.json"
     if meta_path.exists():
         old = json.loads(meta_path.read_text(encoding="utf-8"))
-        keys = ("scales_m", "seed_offset", "mu", "sd", "bounds", "shape", "conditions",
+        keys = ("scales_m", "seed_offset", "mu", "sd", "bounds", "shape", "conditions", "boreholes",
                 "cnn1_model_sha256", "cnn2_model_sha256")
         if any(old.get(k) != settings[k] for k in keys):
             raise ValueError(f"{folder} belongs to a different ensemble; choose a new --out")
+    conditioner = None if design is None else make_conditioner(args, design)
+    if design is not None:
+        (folder / "boreholes.json").write_text(json.dumps(design, indent=1), encoding="utf-8")
+    reference_path = folder / "reference_kriging_mean_T.npy"
     missing = [i for i in range(args.n) if not (folder / f"{i:04d}.npz").exists()]
-    if missing:
+    if missing or (conditioner is not None and not reference_path.exists()):
         model = load_frozen_temperature_model(write_model_yaml(args, out), torch_threads=args.threads,
                                               reference_id="TWO_PUMP", operating_conditions=settings["conditions"],
                                               scenario_shape=SHAPE)
         settings["model_metadata"] = model.metadata
+        settings["release25_commit"] = git_commit(args.release25_repo)
         meta_path.write_text(json.dumps(settings, indent=1, default=str), encoding="utf-8")
+        if conditioner is not None and not reference_path.exists():
+            k_mean = latent_to_permeability(conditioner.kriging_mean())
+            np.save(reference_path, np.asarray(model.predict_temperature(k_mean), dtype=np.float32))
+            np.save(folder / "kriging_mean_log10k.npy", np.log10(k_mean).astype(np.float32))
+            np.save(folder / "kriging_std_latent.npy", conditioner.kriging_std().astype(np.float32))
         started = time.perf_counter()
         for done, i in enumerate(missing, 1):
-            k = study.permeability(tuple(args.scales), args.seed_offset + i)
+            k = realization(args, conditioner, args.seed_offset + i)
             t = np.asarray(model.predict_temperature(k), dtype=np.float32)
             tmp = folder / f"{i:04d}.tmp.npz"
             np.savez(tmp, log10k=np.log10(k).astype(np.float32), T=t, seed=args.seed_offset + i)
@@ -154,6 +232,12 @@ def main(argv=None):
     p.add_argument("--scales", type=float, nargs=2, default=[250., 250.], metavar=("ROW_M", "COL_M"),
                    help="Correlation lengths of the Gaussian log-permeability field")
     p.add_argument("--seed-offset", type=int, default=1000)
+    p.add_argument("--boreholes", type=int, default=4,
+                   help="Synthetic boreholes to condition on (0 = unconditioned ensemble as before)")
+    p.add_argument("--borehole-seed", type=int, default=1, help="Seed of the hidden true field and borehole draw")
+    p.add_argument("--borehole-region", type=int, nargs=4, default=[188, 388, 172, 372],
+                   metavar=("R0", "R1", "C0", "C1"), help="Input-grid cells where boreholes may lie (1 km square around the pumps)")
+    p.add_argument("--borehole-spacing", type=float, default=150.0, help="Minimum distance between boreholes in m")
     p.add_argument("--device", default="auto", help="auto, cpu, cuda or cuda:N")
     p.add_argument("--threads", type=int, default=4, help="Torch and forest threads")
     p.add_argument("--stage", choices=["all", "ensemble", "analyze", "report"], default="all")

@@ -87,7 +87,7 @@ def plume_length_connected(
     r0, c0 = float(injection[0]), float(injection[1])
     ri, ci = int(round(r0)), int(round(c0))
     rad = int(search_radius_cells)
-    window = labels[max(ri - rad, 0): ri + rad + 1, max(ci - rad, 0): ci + rad + 1]
+    window = labels[max(ri - rad, 0) : ri + rad + 1, max(ci - rad, 0) : ci + rad + 1]
     touching = np.unique(window[window > 0])
     if touching.size == 0:
         return 0.0
@@ -126,12 +126,20 @@ class PlumeLength:
     def evaluate(self, temperature: Array) -> float:
         if self.streamline is not None:
             return plume_length_along_streamline(
-                temperature, self.streamline, background=self.background,
-                threshold=self.threshold, cell_size_m=self.cell_size_m)
+                temperature,
+                self.streamline,
+                background=self.background,
+                threshold=self.threshold,
+                cell_size_m=self.cell_size_m,
+            )
         return plume_length_connected(
-            temperature, self.injection, background=self.background,
-            threshold=self.threshold, cell_size_m=self.cell_size_m,
-            flow_direction=self.flow_direction)
+            temperature,
+            self.injection,
+            background=self.background,
+            threshold=self.threshold,
+            cell_size_m=self.cell_size_m,
+            flow_direction=self.flow_direction,
+        )
 
     def evaluate_batch(self, temperatures: Array) -> Array:
         batch = np.asarray(temperatures, dtype=np.float64)

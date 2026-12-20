@@ -1,8 +1,37 @@
-# Groundwater heat-plume uncertainty
+# Uncertainty quantification for the LGCNN groundwater heat-plume surrogate
 
-This repository studies how uncertainty in subsurface permeability affects groundwater
-temperatures around heat pumps. It includes a PFLOTRAN simulation runner, two frozen
-LGCNN surrogates, conditional permeability models and tools for comparing predictions.
+This repository contains the forward UQ pipeline of the master thesis
+"Uncertainty Quantification Pipeline for Neural Network Surrogates in Subsurface
+Flow". Permeability is known only at boreholes, so it is modelled as a random
+field conditioned on them. The pipeline propagates an ensemble of such fields
+through the frozen LGCNN surrogate and turns the temperature fields into
+quantities of interest and risk maps:
+
+| Stage | Package | Examples |
+| --- | --- | --- |
+| Sampling: random fields conditioned on boreholes | `subsurface_uq.sampling` | kriging, conditional KL, kriging of the residual, LHS, RQMC |
+| Propagation through a surrogate, in batches | `subsurface_uq.propagation`, `subsurface_uq.surrogates` | `MonteCarloRunner`, frozen LGCNN 5080/5082 |
+| Quantities of interest as plug-ins | `subsurface_uq.statistics`, `subsurface_uq.pce.qoi` | monitoring points, plume length, exceedance of 0.1 °C and 1 °C |
+| UQ metrics and surrogate models of the output distribution | `subsurface_uq.statistics`, `subsurface_uq.pce` | quantiles, PCE and Sobol indices, quantile regression forests |
+| Visualization | `subsurface_uq.visualization` | mean, SD, quantile and exceedance maps, dashboard |
+
+The thesis experiments E1–E5 and the chapter each one belongs to are listed in the
+[thesis map](docs/thesis_map.md). The repository also holds a PFLOTRAN runner for
+reference simulations and earlier studies.
+
+## Quickstart without model weights
+
+The quickstart runs every stage on a small grid with an analytic stand-in for the
+LGCNN, in a few seconds:
+
+```bash
+python -m pip install -e .
+python examples/quickstart/run.py --n 200 --out run_output/quickstart
+```
+
+It writes `summary.json` (plume length and monitoring-point quantiles) and
+`maps.png` (conditioned input ensemble, mean, SD and exceedance maps). Replace the
+stand-in by `subsurface_uq.surrogates.frozen_temperature` for real studies.
 
 ## Choose a workflow
 
@@ -23,7 +52,7 @@ LGCNN surrogates, conditional permeability models and tools for comparing predic
 | Investigate which locations affect temperature | [Spatial scan](docs/localized_input_scan.md) and [patch variance](docs/patch_variance.md) | A completed study and model assets for new predictions |
 | Explore a saved ensemble | [Analysis browser](docs/study_browser.md) | Retained study files |
 | Fit and validate a quantile-forest interval model for a regional temperature | [Quantile forest](docs/quantile_forest_uq.md) | A completed case, `scikit-learn` (`.[qrf]`) |
-| Draw an input ensemble, run 5080 and fit a quantile forest on a separate machine | [QRF on a 5080 ensemble](examples/qrf_5080/README.md) | Both 5080 checkpoints, release25 code, `scikit-learn`, `reportlab` |
+| Draw a borehole-conditioned input ensemble, run 5080 and fit a quantile forest on a separate machine | [QRF on a 5080 ensemble](examples/qrf_5080/README.md) | Both 5080 checkpoints, release25 code, `.[qrf]` |
 | Fit and validate a quantile forest on the paired PFLOTRAN fields | [Paired quantile forest](examples/pflotran_5080/domains.md#quantile-forest-on-the-paired-fields) | The 12 `validate-pairs` runs, `scikit-learn` (`.[qrf]`) |
 
 ## First run on a solver machine
@@ -70,12 +99,29 @@ sizes and losses differ. Compare both against a simulation of the **same**
 permeability field, pressure and pump layout to assess accuracy. Agreement between
 the two surrogate outputs alone cannot establish physical accuracy.
 
-## Tests
+## Tests, linting and pinned versions
 
 ```bash
-python -m pip install -e ".[test,perlin]"
+python -m pip install -e ".[test,perlin,lint]"
 python -m pytest
+ruff check .     # Pyflakes errors in the whole repository
+mypy             # type check of the thesis pipeline core listed in pyproject.toml
 ```
+
+The CI also checks the thesis pipeline core with stricter Ruff rules and
+`ruff format --check` (see `.github/workflows/tests.yml`).
+
+`requirements-lock.txt` pins every dependency of the test, QRF and lint extras
+for Python 3.11 and later. Install it before the package to reproduce the tested
+environment:
+
+```bash
+python -m pip install -r requirements-lock.txt
+python -m pip install -e . --no-deps
+```
+
+The lock file is regenerated with the command in its header. The QRF workflow
+records the commit of the release25 checkout in `ensemble/meta.json`.
 
 The historical Perlin generator uses the optional `noise` extension, which may need
 a C compiler. Dashboard tests run when Node.js is available. The live solver test

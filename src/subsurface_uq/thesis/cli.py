@@ -1,4 +1,5 @@
 """``subsurface-uq-thesis``: list the thesis experiments or run one of them."""
+
 from __future__ import annotations
 
 import argparse
@@ -18,8 +19,10 @@ def main(argv=None) -> int:
     args, rest = p.parse_known_args(argv)
     if args.action == "list":
         for e in EXPERIMENTS.values():
-            print(f"{e.key}  {e.title}\n    chapters {e.chapters}, {e.research_question}\n"
-                  f"    command: {e.command}\n    needs: {e.needs}\n")
+            print(
+                f"{e.key}  {e.title}\n    chapters {e.chapters}, {e.research_question}\n"
+                f"    command: {e.command}\n    needs: {e.needs}\n"
+            )
         return 0
     experiment = EXPERIMENTS[args.key]
     if experiment.module is None:

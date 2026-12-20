@@ -1,7 +1,6 @@
 """End-to-end density estimates against an independent analytic log-field model."""
 import csv
 import json
-from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np

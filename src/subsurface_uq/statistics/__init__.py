@@ -1,6 +1,7 @@
 from .accumulators import (
     ExceedanceProbabilityAccumulator,
     FieldStatisticsAccumulator,
+    ScalarQoIAccumulator,
     TemperatureAccumulator,
 )
 from .exceedance import ExceedanceStatistics, OnlineExceedanceStatistics
@@ -28,6 +29,7 @@ __all__ = [
     "PixelQRF",
     "PlumeLength",
     "QuantileRegressionForest",
+    "ScalarQoIAccumulator",
     "QuantileScores",
     "TemperatureAccumulator",
     "accuracy_plot",

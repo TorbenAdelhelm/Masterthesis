@@ -2,7 +2,12 @@ from .basis import evaluate_orthonormal_hermite, evaluate_orthonormal_legendre, 
 from .design import (iid_uniform_design, latin_hypercube_uniform_design,
                      iid_gaussian_design, latin_hypercube_gaussian_design)
 from .io import PCE_RESULT_SCHEMA_VERSION, save_pce_proof_of_concept_result
-from .qoi import MeanTemperatureAnomaly, TemperatureFunctional
+from .qoi import (
+    MeanTemperatureAnomaly,
+    ReceptorTemperatureAnomaly,
+    RegionMeanTemperatureAnomaly,
+    TemperatureFunctional,
+)
 from .regression import PolynomialChaosRegressor
 from .sobol import SobolIndices, pce_sobol_indices, sobol_from_coefficients
 from .workflow import (
@@ -17,6 +22,8 @@ from .workflow import (
 __all__ = [
     "CoordinateQoIEvaluator",
     "MeanTemperatureAnomaly",
+    "ReceptorTemperatureAnomaly",
+    "RegionMeanTemperatureAnomaly",
     "PCEDiagnostics",
     "PCEProofOfConceptResult",
     "PCE_RESULT_SCHEMA_VERSION",

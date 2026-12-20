@@ -25,7 +25,7 @@ class RQ1Config:
     release25_repo: Path
     cnn1_dir: Path
     cnn2_dir: Path
-    prepared_pki_dir: Path
+    prepared_pki_dir: Path | None
     fixed_run_id: str
     device: str
     cell_size_m: float
@@ -61,6 +61,9 @@ class RQ1Config:
     random_k: bool
     retain_scratch: bool
     comparison_methods: tuple[str, ...] = ("MC", "RQMC", "LHS")
+    # Prescribed scenario instead of prepared RUN inputs: {"shape": (H, W),
+    # "operating_conditions": {...}} as for surrogates.frozen_temperature.
+    scenario: Mapping[str, Any] | None = None
 
     @property
     def max_budget(self) -> int:
@@ -80,7 +83,7 @@ class RQ1Config:
                 "repo": str(self.release25_repo),
                 "cnn1_dir": str(self.cnn1_dir),
                 "cnn2_dir": str(self.cnn2_dir),
-                "prepared_pki_dir": str(self.prepared_pki_dir),
+                "prepared_pki_dir": None if self.prepared_pki_dir is None else str(self.prepared_pki_dir),
                 "fixed_run_id": self.fixed_run_id,
                 "device": self.device,
                 "cell_size_m": self.cell_size_m,
@@ -129,7 +132,35 @@ class RQ1Config:
             "storage": {
                 "retain_scratch": self.retain_scratch,
             },
+            **({} if self.scenario is None else {"scenario": {
+                "shape": list(self.scenario["shape"]),
+                "operating_conditions": dict(self.scenario["operating_conditions"]),
+            }}),
         }
+
+
+def _parse_scenario(raw: object) -> dict[str, Any] | None:
+    """Validate an optional prescribed scenario (grid shape and operating conditions)."""
+    if raw is None:
+        return None
+    scenario = _mapping(raw, "scenario")
+    if set(scenario) != {"shape", "operating_conditions"}:
+        raise ValueError("scenario must contain exactly shape and operating_conditions")
+    shape = tuple(int(v) for v in scenario["shape"])
+    if len(shape) != 2 or min(shape) <= 0:
+        raise ValueError("scenario.shape must be [rows, cols]")
+    conditions = dict(_mapping(scenario["operating_conditions"], "scenario.operating_conditions"))
+    if set(conditions) != {"source", "pressure_at_00_pa", "gradient_rc_pa_per_m", "pump_cells_rc"}:
+        raise ValueError(
+            "scenario.operating_conditions needs source, pressure_at_00_pa, gradient_rc_pa_per_m and pump_cells_rc"
+        )
+    pumps = [[int(r), int(c)] for r, c in conditions["pump_cells_rc"]]
+    if not pumps or any(not (0 <= r < shape[0] and 0 <= c < shape[1]) for r, c in pumps):
+        raise ValueError("scenario pump cells must lie inside the grid")
+    conditions["pump_cells_rc"] = pumps
+    conditions["pressure_at_00_pa"] = float(conditions["pressure_at_00_pa"])
+    conditions["gradient_rc_pa_per_m"] = [float(v) for v in conditions["gradient_rc_pa_per_m"]]
+    return {"shape": shape, "operating_conditions": conditions}
 
 
 def load_rq1_config(
@@ -154,6 +185,9 @@ def load_rq1_config(
     if input_model_override is not None:
         grf = {"input_model": str(input_model_override)}
     streamlines = _mapping(root.get("streamlines", {}), "streamlines")
+    scenario = _parse_scenario(root.get("scenario"))
+    if scenario is None and not release25.get("prepared_pki_dir"):
+        raise ValueError("release25.prepared_pki_dir is required unless a scenario block prescribes the inputs")
     storage = _mapping(root.get("storage", {}), "storage")
 
     experiment_id = str(experiment.get("id", "")).strip()
@@ -370,7 +404,8 @@ def load_rq1_config(
         release25_repo=Path(str(release25["repo"])).expanduser().resolve(),
         cnn1_dir=Path(str(release25["cnn1_dir"])).expanduser().resolve(),
         cnn2_dir=Path(str(release25["cnn2_dir"])).expanduser().resolve(),
-        prepared_pki_dir=Path(str(release25["prepared_pki_dir"])).expanduser().resolve(),
+        prepared_pki_dir=(None if scenario is not None
+                          else Path(str(release25["prepared_pki_dir"])).expanduser().resolve()),
         fixed_run_id=str(release25["fixed_run_id"]),
         device=str(release25.get("device", "cpu")),
         cell_size_m=cell_size_m,
@@ -406,6 +441,7 @@ def load_rq1_config(
         streamline_slow_seconds=float(streamlines.get("slow_seconds", 2.0)),
         random_k=bool(release25.get("random_k", True)),
         retain_scratch=bool(storage.get("retain_scratch", False)),
+        scenario=scenario,
     )
     if config.batch_size <= 0 or config.quantile_chunk_rows <= 0:
         raise ValueError("batch_size and quantile_chunk_rows must be positive")

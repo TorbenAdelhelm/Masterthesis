@@ -8,8 +8,7 @@ writes a PDF report. All results are packed into one ZIP for download.
 
 ```bash
 git clone https://github.com/TorbenAdelhelm/Masterthesis.git && cd Masterthesis
-git checkout claude/project-thread-7m4w5v        # until PR #13 is merged
-python -m pip install -e ".[qrf]" reportlab
+python -m pip install -e ".[qrf]"        # scikit-learn, reportlab, Pillow
 git clone -b release25 https://github.com/TorbenAdelhelm/heat-plume-prediction.git external/release25-repo/Heat-Plume-Prediction
 ```
 
@@ -37,6 +36,8 @@ Download `run_output/qrf_5080.zip` when the command prints `Archive for download
 - `--stage analyze` or `--stage report` reruns only the QRF analysis or the report from an existing ensemble.
 - `--scales ROW_M COL_M` sets the correlation lengths (default 250 m isotropic), and `--seed-offset` sets the first seed.
   A different input model needs a new `--out`.
+- Borehole conditioning is on by default, see below. `--boreholes 0` draws the earlier unconditioned
+  ensemble. An existing unconditioned `--out` is rejected unless `--boreholes 0` is passed.
 - `--zip-fields` also puts the full permeability and temperature fields into the ZIP (about 2.5 MB per realization).
 
 ## Setup of the experiment
@@ -44,6 +45,16 @@ Download `run_output/qrf_5080.zip` when the command prints `Archive for download
 - Central 576 × 544 parent of the 2560 × 2560 grid at 5 m. Two pumps 100 m apart along the flow at cells (278, 272) and (298, 272).
   Pressure from the synthetic 5080 RUN_4 dataset (head gradient −0.003 along the rows).
 - log10 K is a truncated normal (the 5080 marginal from `examples/pflotran_5080/domain_study.py`) over a Gaussian field.
+- Borehole conditioning: `--boreholes` (default 4) cells are drawn from one hidden "true" field of the same prior
+  (seed `--borehole-seed`, default 1) inside `--borehole-region` (default the 1 km square around the pumps,
+  cells 188–388 × 172–372), at least `--borehole-spacing` (default 150 m) apart. Every realization is the
+  unconditional latent field of its seed, conditioned on these values by kriging the residual
+  (`subsurface_uq.sampling.conditional_gaussian`), then mapped to the truncated normal. The realizations honour
+  the borehole values exactly. With the defaults the latent kriging SD in the analysis window averages 0.54 (0 at a borehole, at most 0.94),
+  so the boreholes constrain the field without removing the uncertainty.
+- The ensemble folder also holds `boreholes.json` (cells and values), `kriging_mean_log10k.npy`,
+  `kriging_std_latent.npy` and `reference_kriging_mean_T.npy`, the LGCNN prediction on the kriging-mean field.
+  Pass the last one to `subsurface-uq-thesis run E4 --reference-field` to use it as T_ref.
 - The analysis uses the 80 × 64 cell window around the pumps at 27.5 years. The output origin of 5080 is 166.
 - Scalar QRF: mean and maximum temperature and the area with ΔT > 1 K. Features are 8 × 8 patch means of log10 K
   plus five local features. Validation uses five-fold cross-validation over realizations and is compared with
