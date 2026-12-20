@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
 
 import numpy as np
 import yaml
@@ -133,20 +133,14 @@ def sample_training_field_at_projected_points(
     geo = np.asarray(orient_raw_field(raw, georeference.transform), dtype=np.float64)
     if geo.shape != (georeference.ny, georeference.nx):
         raise ValueError(
-            "oriented field shape differs from georeference: "
-            f"{geo.shape} != {(georeference.ny, georeference.nx)}"
+            f"oriented field shape differs from georeference: {geo.shape} != {(georeference.ny, georeference.nx)}"
         )
     x = np.asarray(x_m, dtype=np.float64).reshape(-1)
     y = np.asarray(y_m, dtype=np.float64).reshape(-1)
     if x.shape != y.shape or not np.all(np.isfinite(x)) or not np.all(np.isfinite(y)):
         raise ValueError("x_m and y_m must be finite aligned one-dimensional arrays")
     row, col = georeference.xy_to_fractional_indices(x, y)
-    inside = (
-        (row >= 0.0)
-        & (row <= geo.shape[0] - 1)
-        & (col >= 0.0)
-        & (col <= geo.shape[1] - 1)
-    )
+    inside = (row >= 0.0) & (row <= geo.shape[0] - 1) & (col >= 0.0) & (col <= geo.shape[1] - 1)
     sampled = np.full(x.shape, np.nan, dtype=np.float64)
     if np.any(inside):
         interpolator = RegularGridInterpolator(
@@ -288,23 +282,17 @@ def summarize_metadata_georeference_relation(
                 "mean_offset_y_m": float(np.mean(arr[:, 1])),
                 "spread_x_m": spread_x,
                 "spread_y_m": spread_y,
-                "translation_consistent_within_tolerance": bool(
-                    spread_x <= tolerance and spread_y <= tolerance
-                ),
+                "translation_consistent_within_tolerance": bool(spread_x <= tolerance and spread_y <= tolerance),
                 "per_run": per_run,
             }
         )
-    consistent = [
-        row for row in rows if row["translation_consistent_within_tolerance"]
-    ]
+    consistent = [row for row in rows if row["translation_consistent_within_tolerance"]]
     return {
         "tolerance_m": tolerance,
         "candidate_translation_models": rows,
         "consistent_candidate_count": len(consistent),
         "unique_simple_translation_candidate": len(consistent) == 1,
-        "selected_simple_translation_candidate": (
-            consistent[0] if len(consistent) == 1 else None
-        ),
+        "selected_simple_translation_candidate": (consistent[0] if len(consistent) == 1 else None),
         "rotation_convention_resolved": False,
         "interpretation": (
             "The per-run YAML proves that historical extraction position, rotation, "

@@ -73,6 +73,8 @@ addopts = "-q"
 # (unused imports and variables, undefined names). The thesis pipeline core, listed
 # in [tool.mypy] files, is held to the stricter rule set in CI:
 #   ruff check --select E,F,W,I,B,UP <core>;  ruff format --check <core>;  mypy
+# In sampling/, statistics/ and visualization/ the formatter keeps code lines within
+# 120 characters; long string literals (HTML report templates) are exempt from E501.
 [tool.ruff]
 line-length = 120
 target-version = "py310"
@@ -91,11 +93,8 @@ files = [
     "src/subsurface_uq/thesis",
     "src/subsurface_uq/propagation",
     "src/subsurface_uq/pce/sobol.py",
-    "src/subsurface_uq/sampling/lhs.py",
-    "src/subsurface_uq/sampling/conditional_gaussian.py",
-    "src/subsurface_uq/statistics/accumulators.py",
-    "src/subsurface_uq/statistics/pixel_qrf.py",
-    "src/subsurface_uq/statistics/plume.py",
-    "src/subsurface_uq/statistics/quantile_forest.py",
+    "src/subsurface_uq/sampling",
+    "src/subsurface_uq/statistics",
+    "src/subsurface_uq/visualization",
     "examples/quickstart",
 ]

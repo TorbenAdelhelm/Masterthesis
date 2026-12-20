@@ -52,16 +52,12 @@ def plot_pce_archive(
 
     with np.load(source, allow_pickle=False) as archive:
         truth = _load_required_array(archive, "validation_qoi").astype(np.float64)
-        prediction = _load_required_array(
-            archive, "validation_prediction"
-        ).astype(np.float64)
+        prediction = _load_required_array(archive, "validation_prediction").astype(np.float64)
         multi_indices = _load_required_array(archive, "multi_indices").astype(int)
         coefficients = _load_required_array(archive, "coefficients").astype(np.float64)
 
     if truth.ndim != 1 or prediction.shape != truth.shape:
-        raise ValueError(
-            "validation_qoi and validation_prediction must have matching shape [N]"
-        )
+        raise ValueError("validation_qoi and validation_prediction must have matching shape [N]")
     if truth.size == 0:
         raise ValueError("PCE archive contains no validation samples")
     if multi_indices.ndim != 2:

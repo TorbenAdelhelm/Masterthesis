@@ -85,8 +85,7 @@ def sample_borehole_observations(
         if cell in selected_set:
             continue
         if minimum_sq > 0.0 and any(
-            (row - old_row) ** 2 + (col - old_col) ** 2 < minimum_sq
-            for old_row, old_col in selected
+            (row - old_row) ** 2 + (col - old_col) ** 2 < minimum_sq for old_row, old_col in selected
         ):
             continue
         selected.append(cell)

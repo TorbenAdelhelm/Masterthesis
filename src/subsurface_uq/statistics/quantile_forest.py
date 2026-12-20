@@ -278,6 +278,20 @@ class QuantileRegressionForest:
             np.add.at(total, labels[block], weights @ above)
         return total / np.bincount(labels, minlength=n_groups)
 
+    def predict_exceedance(self, x: Array, threshold: float | Array) -> Array:
+        """``P(Y > threshold_i | x_i)`` for each row; ``threshold`` is a scalar or ``[N]``."""
+        features = self._check_fitted(x)
+        limits = np.broadcast_to(np.asarray(threshold, dtype=float), (features.shape[0],))
+        if not np.all(np.isfinite(limits)):
+            raise ValueError("threshold must be finite")
+        assert self._y_sorted is not None
+        out = np.empty(features.shape[0])
+        for block, weights in self._chunks(features):
+            coo = weights.tocoo()
+            hit = coo.data * (self._y_sorted[coo.col] > limits[block][coo.row])
+            out[block] = np.bincount(coo.row, weights=hit, minlength=weights.shape[0])
+        return np.clip(out, 0.0, 1.0)  # weights sum to 1 up to rounding
+
     def predict_interval(self, x: Array, level: float = 0.9) -> tuple[Array, Array]:
         """Symmetric prediction interval from quantiles ``(1-p)/2`` and ``(1+p)/2``."""
         if not 0.0 < level < 1.0:

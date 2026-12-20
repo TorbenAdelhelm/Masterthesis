@@ -25,6 +25,11 @@ jobs:
           CORE="src/subsurface_uq/thesis src/subsurface_uq/propagation src/subsurface_uq/pce/sobol.py src/subsurface_uq/sampling/lhs.py src/subsurface_uq/sampling/conditional_gaussian.py src/subsurface_uq/statistics/accumulators.py src/subsurface_uq/statistics/pixel_qrf.py src/subsurface_uq/statistics/plume.py src/subsurface_uq/statistics/quantile_forest.py examples/quickstart"
           ruff check --select E,F,W,I,B,UP $CORE
           ruff format --check $CORE
+      - name: Same rules (long string literals exempt) for sampling, statistics and visualization
+        run: |
+          EXTENDED="src/subsurface_uq/sampling src/subsurface_uq/statistics src/subsurface_uq/visualization"
+          ruff check --select E,F,W,I,B,UP --ignore E501 $EXTENDED
+          ruff format --check $EXTENDED
       - name: Type check the thesis pipeline core
         run: mypy
 

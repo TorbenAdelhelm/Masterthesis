@@ -54,12 +54,7 @@ class NewLGCNNDomain:
     def contains_xy(self, x_m: Array, y_m: Array) -> Array:
         x = np.asarray(x_m, dtype=np.float64)
         y = np.asarray(y_m, dtype=np.float64)
-        return (
-            (x >= self.west_edge_m)
-            & (x < self.east_edge_m)
-            & (y >= self.south_edge_m)
-            & (y < self.north_edge_m)
-        )
+        return (x >= self.west_edge_m) & (x < self.east_edge_m) & (y >= self.south_edge_m) & (y < self.north_edge_m)
 
     def projected_xy_to_local_yx(self, x_m: Array, y_m: Array) -> Array:
         x = np.asarray(x_m, dtype=np.float64)
@@ -138,24 +133,18 @@ def select_new_lgcnn_domain(
         west_candidates = set()
         south_candidates = set()
         for value in x:
-            west_candidates.add(
-                _aligned(np.floor(value / cell_size_m) * cell_size_m, cell_size_m)
-            )
+            west_candidates.add(_aligned(np.floor(value / cell_size_m) * cell_size_m, cell_size_m))
             west_candidates.add(
                 _aligned(
-                    (np.floor((value - domain_size_m) / cell_size_m) + 1.0)
-                    * cell_size_m,
+                    (np.floor((value - domain_size_m) / cell_size_m) + 1.0) * cell_size_m,
                     cell_size_m,
                 )
             )
         for value in y:
-            south_candidates.add(
-                _aligned(np.floor(value / cell_size_m) * cell_size_m, cell_size_m)
-            )
+            south_candidates.add(_aligned(np.floor(value / cell_size_m) * cell_size_m, cell_size_m))
             south_candidates.add(
                 _aligned(
-                    (np.floor((value - domain_size_m) / cell_size_m) + 1.0)
-                    * cell_size_m,
+                    (np.floor((value - domain_size_m) / cell_size_m) + 1.0) * cell_size_m,
                     cell_size_m,
                 )
             )
@@ -173,9 +162,7 @@ def select_new_lgcnn_domain(
                 count = int(np.count_nonzero(inside))
                 if count == 0:
                     continue
-                center = np.asarray(
-                    [west_candidate + 0.5 * domain_size_m, south_candidate + 0.5 * domain_size_m]
-                )
+                center = np.asarray([west_candidate + 0.5 * domain_size_m, south_candidate + 0.5 * domain_size_m])
                 centroid_distance2 = float(np.sum((center - centroid) ** 2))
                 score = (-count, centroid_distance2, west_candidate, south_candidate)
                 if best is None or score < best:

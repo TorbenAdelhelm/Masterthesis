@@ -3,9 +3,9 @@
 from .pce import plot_pce_archive
 from .permeability import plot_permeability_diagnostics
 from .realistic_permeability import (
-    plot_georeference_alignment,
     plot_generated_measurement_overlay,
     plot_generated_permeability_comparison,
+    plot_georeference_alignment,
     plot_heldout_metric_comparison,
     plot_heldout_reconstruction,
     plot_length_scale_comparison,

@@ -57,20 +57,12 @@ class PerlinCoordinatePermeabilityMap:
         if len(self.shape) != 2 or any(int(value) <= 0 for value in self.shape):
             raise ValueError("shape must contain two positive entries")
         if len(self.domain_size_m) != 2 or any(
-            not np.isfinite(value) or float(value) <= 0.0
-            for value in self.domain_size_m
+            not np.isfinite(value) or float(value) <= 0.0 for value in self.domain_size_m
         ):
             raise ValueError("domain_size_m must contain two finite positive entries")
-        if len(self.frequency) != 2 or any(
-            not np.isfinite(value) or float(value) <= 0.0
-            for value in self.frequency
-        ):
+        if len(self.frequency) != 2 or any(not np.isfinite(value) or float(value) <= 0.0 for value in self.frequency):
             raise ValueError("frequency must contain two finite positive entries")
-        if not (
-            np.isfinite(self.k_min)
-            and np.isfinite(self.k_max)
-            and 0.0 < self.k_min < self.k_max
-        ):
+        if not (np.isfinite(self.k_min) and np.isfinite(self.k_max) and 0.0 < self.k_min < self.k_max):
             raise ValueError("require finite permeability bounds with 0 < k_min < k_max")
         if len(self.offset_bounds) != 2:
             raise ValueError("offset_bounds must contain x and y intervals")
@@ -139,21 +131,13 @@ class PerlinCoordinatePermeabilityMap:
         if single:
             coordinates = coordinates[None, :]
         if coordinates.ndim != 2:
-            raise ValueError(
-                "coordinates must have shape [2] or [B,2], "
-                f"got {coordinates.shape}"
-            )
+            raise ValueError(f"coordinates must have shape [2] or [B,2], got {coordinates.shape}")
         if coordinates.shape[1] != self.dimension:
-            raise ValueError(
-                f"expected stochastic dimension {self.dimension}, "
-                f"got {coordinates.shape[1]}"
-            )
+            raise ValueError(f"expected stochastic dimension {self.dimension}, got {coordinates.shape[1]}")
         if not np.all(np.isfinite(coordinates)):
             raise ValueError("stochastic coordinates must be finite")
         tolerance = 1e-12
-        if np.any(coordinates < -1.0 - tolerance) or np.any(
-            coordinates > 1.0 + tolerance
-        ):
+        if np.any(coordinates < -1.0 - tolerance) or np.any(coordinates > 1.0 + tolerance):
             raise ValueError("Perlin coordinates must lie in [-1, 1]")
         return np.clip(coordinates, -1.0, 1.0), single
 

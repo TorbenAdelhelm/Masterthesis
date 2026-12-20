@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import yaml
@@ -32,8 +33,11 @@ def validate_explicit_training_reference(reference):
         if not isinstance(source, dict) or not isinstance(source.get("path"), str) or not source["path"].strip():
             raise ValueError("training source requires a path")
         checksum = source.get("sha256")
-        if (not isinstance(checksum, str) or len(checksum) != 64
-                or any(c not in "0123456789abcdefABCDEF" for c in checksum)):
+        if (
+            not isinstance(checksum, str)
+            or len(checksum) != 64
+            or any(c not in "0123456789abcdefABCDEF" for c in checksum)
+        ):
             raise ValueError("training source requires a SHA-256 checksum")
     try:
         low, high = (float(reference[key]) for key in ("minimum_k_m2", "maximum_k_m2"))
@@ -51,7 +55,7 @@ class ConditionalKLInputModel:
     source_path: Path
     prior: KLLogGaussianPermeabilityMap
     conditional: object
-    payload: dict[str, object]
+    payload: dict[str, Any]
     unconditional_map: object | None = None
 
     @property
@@ -81,6 +85,16 @@ class ConditionalKLInputModel:
         return (low, high)
 
 
+def _int_pair(values: Any) -> tuple[int, int]:
+    a, b = (int(v) for v in values)
+    return a, b
+
+
+def _float_pair(values: Any) -> tuple[float, float]:
+    a, b = (float(v) for v in values)
+    return a, b
+
+
 def load_conditional_kl_input_model(
     path: str | Path,
 ) -> ConditionalKLInputModel:
@@ -97,9 +111,7 @@ def load_conditional_kl_input_model(
     if schema_version not in {1, 2, 3}:
         raise ValueError("unsupported stochastic input model schema_version")
     if raw.get("coordinate_distribution") != "iid_standard_normal":
-        raise ValueError(
-            "RQ1/PCE conditional KL input model requires iid_standard_normal coordinates"
-        )
+        raise ValueError("RQ1/PCE conditional KL input model requires iid_standard_normal coordinates")
 
     if schema_version == 3:
         if raw.get("input_law") not in {"reference-centered-lognormal", "reference-centered-lognormal-candidate"}:
@@ -108,13 +120,19 @@ def load_conditional_kl_input_model(
         if isinstance(reference_support, dict) and "provenance" in reference_support:
             validate_explicit_training_reference(reference_support)
         from .reference_field import load_reference_field_maps
-        unconditional, conditional = load_reference_field_maps(raw, source)
-        if (tuple(raw["field_shape"]) != unconditional.field_shape
-                or int(raw["coordinate_dimension"]) != conditional.dimension):
+
+        unconditional, reference_conditional = load_reference_field_maps(raw, source)
+        if (
+            tuple(raw["field_shape"]) != unconditional.field_shape
+            or int(raw["coordinate_dimension"]) != reference_conditional.dimension
+        ):
             raise ValueError("reference-field declared shape/dimension mismatch")
         return ConditionalKLInputModel(
-            source_path=source, prior=unconditional.prior, conditional=conditional,
-            payload=dict(raw), unconditional_map=unconditional,
+            source_path=source,
+            prior=unconditional.prior,
+            conditional=reference_conditional,
+            payload=dict(raw),
+            unconditional_map=unconditional,
         )
 
     prior_raw = raw.get("prior")
@@ -131,30 +149,27 @@ def load_conditional_kl_input_model(
     energy_threshold = float(prior_raw.get("energy_threshold_requested", 0.95))
 
     prior = KLLogGaussianPermeabilityMap(
-        shape=tuple(int(v) for v in prior_raw["shape"]),
-        domain_size_m=tuple(float(v) for v in prior_raw["domain_size_m"]),
+        shape=_int_pair(prior_raw["shape"]),
+        domain_size_m=_float_pair(prior_raw["domain_size_m"]),
         mean_log10_k=float(prior_raw["mean_log10_k"]),
         std_log10_k=float(prior_raw["std_log10_k"]),
-        global_mean_std_log10_k=float(
-            prior_raw.get("global_mean_std_log10_k", 0.0)
-        ),
-        length_scale_m=tuple(float(v) for v in prior_raw["length_scale_m"]),
+        global_mean_std_log10_k=float(prior_raw.get("global_mean_std_log10_k", 0.0)),
+        length_scale_m=_float_pair(prior_raw["length_scale_m"]),
         covariance_model=covariance_model,
         n_modes=n_modes,
         energy_threshold=energy_threshold,
     )
 
     input_law = str(raw.get("input_law", "legacy-lognormal"))
-    unconditional_map = prior
+    unconditional_map: Any = prior
     if schema_version >= 2 and input_law == "normal-score-copula":
         transform_raw = raw.get("normal_score_transform")
         if not isinstance(transform_raw, dict):
-            raise ValueError(
-                "normal-score input model must contain normal_score_transform"
-            )
+            raise ValueError("normal-score input model must contain normal_score_transform")
         transform = EmpiricalNormalScoreTransform.from_dict(transform_raw)
         unconditional_map = NormalScoreConditionalPermeabilityMap(
-            transform=transform, gaussian_map=prior,
+            transform=transform,
+            gaussian_map=prior,
         )
         latent_values = np.asarray(
             conditioning_raw["observation_latent_values"],
@@ -173,7 +188,7 @@ def load_conditional_kl_input_model(
             observation_log10_k=latent_values,
             observation_std_log10_k=latent_std,
         )
-        conditional: object = NormalScoreConditionalPermeabilityMap(
+        conditional: Any = NormalScoreConditionalPermeabilityMap(
             transform=transform,
             gaussian_map=gaussian_conditional,
         )
@@ -198,14 +213,10 @@ def load_conditional_kl_input_model(
 
     declared_shape = tuple(int(v) for v in raw.get("field_shape", prior.field_shape))
     if declared_shape != prior.field_shape:
-        raise ValueError(
-            "stochastic input model field_shape does not match reconstructed KL prior"
-        )
+        raise ValueError("stochastic input model field_shape does not match reconstructed KL prior")
     declared_dimension = int(raw.get("coordinate_dimension", reconstructed_dimension))
     if declared_dimension != reconstructed_dimension:
-        raise ValueError(
-            "stochastic input model coordinate_dimension does not match reconstruction"
-        )
+        raise ValueError("stochastic input model coordinate_dimension does not match reconstruction")
 
     return ConditionalKLInputModel(
         source_path=source,

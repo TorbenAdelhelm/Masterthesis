@@ -202,17 +202,12 @@ class PixelQRF:
         """
         forest, reference = self._fitted()
         limits = threshold_T - reference.ravel()
-        y_sorted = forest._y_sorted
-        assert y_sorted is not None
         feats = self._feature_stack(log10_k_fields)
         m, p, f = feats.shape
         out = np.zeros(p)
         for start in range(0, p, pixel_chunk):
             stop = min(start + pixel_chunk, p)
             x = feats[:, start:stop].transpose(1, 0, 2).reshape(-1, f)
-            pixel = np.repeat(np.arange(start, stop), m)
-            for block, weights in forest._chunks(x):
-                coo = weights.tocoo()
-                rows = pixel[block][coo.row]
-                np.add.at(out, rows, coo.data * (y_sorted[coo.col] > limits[rows]))
+            rows = forest.predict_exceedance(x, np.repeat(limits[start:stop], m))
+            out[start:stop] = rows.reshape(stop - start, m).sum(axis=1)
         return (out / m).reshape(self.grid.shape)

@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import Any
 
 import numpy as np
 from scipy.stats import norm
@@ -62,7 +63,7 @@ class EmpiricalNormalScoreTransform:
         spatial_stride: int = 4,
         n_quantiles: int = 1025,
         tail_probability: float = 1.0e-4,
-    ) -> "EmpiricalNormalScoreTransform":
+    ) -> EmpiricalNormalScoreTransform:
         values = np.asarray(permeability_fields)
         if values.ndim == 2:
             values = values[None, ...]
@@ -80,9 +81,7 @@ class EmpiricalNormalScoreTransform:
         if not (0.0 < tail_probability < 0.5):
             raise ValueError("tail_probability must lie in (0,0.5)")
 
-        sampled = np.log10(
-            np.asarray(values[:, ::spatial_stride, ::spatial_stride], dtype=np.float64)
-        ).reshape(-1)
+        sampled = np.log10(np.asarray(values[:, ::spatial_stride, ::spatial_stride], dtype=np.float64)).reshape(-1)
         probabilities = np.linspace(
             tail_probability,
             1.0 - tail_probability,
@@ -198,7 +197,7 @@ class EmpiricalNormalScoreTransform:
             "fraction_above_transform_support": float(np.mean(sampled > self.upper_log10)),
         }
 
-    def to_dict(self) -> dict[str, object]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "transform": "empirical_normal_score",
             "physical_variable": "log10_intrinsic_permeability_m2",
@@ -219,7 +218,7 @@ class EmpiricalNormalScoreTransform:
         }
 
     @classmethod
-    def from_dict(cls, payload: Mapping[str, Any]) -> "EmpiricalNormalScoreTransform":
+    def from_dict(cls, payload: Mapping[str, Any]) -> EmpiricalNormalScoreTransform:
         if str(payload.get("transform", "")) != "empirical_normal_score":
             raise ValueError("normal-score payload has an unsupported transform")
         return cls(
@@ -237,7 +236,7 @@ class NormalScoreConditionalPermeabilityMap:
     """Physical permeability map obtained from a conditional Gaussian-score KL map."""
 
     transform: EmpiricalNormalScoreTransform
-    gaussian_map: object
+    gaussian_map: Any  # duck-typed Gaussian KL map (prior or conditional)
 
     @property
     def dimension(self) -> int:
@@ -245,10 +244,11 @@ class NormalScoreConditionalPermeabilityMap:
 
     @property
     def field_shape(self) -> tuple[int, int]:
-        return tuple(int(v) for v in self.gaussian_map.field_shape)
+        h, w = self.gaussian_map.field_shape
+        return int(h), int(w)
 
     @property
-    def metadata(self) -> dict[str, object]:
+    def metadata(self) -> dict[str, Any]:
         gaussian_metadata = getattr(self.gaussian_map, "metadata", None)
         return {
             "map": "NormalScoreConditionalPermeabilityMap",

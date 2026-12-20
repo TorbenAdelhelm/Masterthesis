@@ -54,12 +54,7 @@ def _lag1_correlation(values: Array, *, axis: int) -> float:
         raise ValueError("axis must be 0 or 1")
     first = first - np.mean(first)
     second = second - np.mean(second)
-    denominator = float(
-        np.sqrt(
-            np.sum(first * first, dtype=np.float64)
-            * np.sum(second * second, dtype=np.float64)
-        )
-    )
+    denominator = float(np.sqrt(np.sum(first * first, dtype=np.float64) * np.sum(second * second, dtype=np.float64)))
     if denominator <= np.finfo(float).eps:
         return 0.0
     return float(np.sum(first * second, dtype=np.float64) / denominator)
@@ -100,12 +95,8 @@ def permeability_field_features(
         "q05_log10_k": float(quantiles[0]),
         "q50_log10_k": float(quantiles[1]),
         "q95_log10_k": float(quantiles[2]),
-        "gradient_rms_y_log10_per_m": float(
-            np.sqrt(np.mean(gradient_y * gradient_y))
-        ),
-        "gradient_rms_x_log10_per_m": float(
-            np.sqrt(np.mean(gradient_x * gradient_x))
-        ),
+        "gradient_rms_y_log10_per_m": float(np.sqrt(np.mean(gradient_y * gradient_y))),
+        "gradient_rms_x_log10_per_m": float(np.sqrt(np.mean(gradient_x * gradient_x))),
         "lag1_correlation_y": _lag1_correlation(sampled, axis=0),
         "lag1_correlation_x": _lag1_correlation(sampled, axis=1),
     }
@@ -139,32 +130,21 @@ def _comparison_payload(
         generated = np.asarray([row[name] for row in rows], dtype=np.float64)
         ref = reference[name]
         ref_std = float(ref["std"])
-        mean_z = (
-            None
-            if ref_std <= np.finfo(float).eps
-            else float((np.mean(generated) - float(ref["mean"])) / ref_std)
-        )
-        outside = (generated < float(ref["min"])) | (
-            generated > float(ref["max"])
-        )
+        mean_z = None if ref_std <= np.finfo(float).eps else float((np.mean(generated) - float(ref["mean"])) / ref_std)
+        outside = (generated < float(ref["min"])) | (generated > float(ref["max"]))
         metrics[name] = {
             "training_mean": float(ref["mean"]),
             "training_std": ref_std,
             "training_min": float(ref["min"]),
             "training_max": float(ref["max"]),
             "generated_mean": float(np.mean(generated)),
-            "generated_std": (
-                float(np.std(generated, ddof=1)) if generated.size > 1 else 0.0
-            ),
+            "generated_std": (float(np.std(generated, ddof=1)) if generated.size > 1 else 0.0),
             "generated_min": float(np.min(generated)),
             "generated_max": float(np.max(generated)),
             "generated_mean_z_score": mean_z,
-            f"fraction_generated_{unit_label}_outside_training_envelope": float(
-                np.mean(outside)
-            ),
+            f"fraction_generated_{unit_label}_outside_training_envelope": float(np.mean(outside)),
         }
     return metrics
-
 
 
 def permeability_ensemble_fidelity(
@@ -194,12 +174,8 @@ def permeability_ensemble_fidelity(
     if spatial_stride <= 0 or max_lag_cells <= 0:
         raise ValueError("spatial_stride and max_lag_cells must be positive")
 
-    train_log = np.log10(
-        np.asarray(training[:, ::spatial_stride, ::spatial_stride], dtype=np.float64)
-    ).reshape(-1)
-    generated_log = np.log10(
-        np.asarray(generated[:, ::spatial_stride, ::spatial_stride], dtype=np.float64)
-    ).reshape(-1)
+    train_log = np.log10(np.asarray(training[:, ::spatial_stride, ::spatial_stride], dtype=np.float64)).reshape(-1)
+    generated_log = np.log10(np.asarray(generated[:, ::spatial_stride, ::spatial_stride], dtype=np.float64)).reshape(-1)
     probabilities = np.asarray([0.01, 0.05, 0.50, 0.95, 0.99], dtype=np.float64)
     train_quantiles = np.quantile(train_log, probabilities)
     generated_quantiles = np.quantile(generated_log, probabilities)
@@ -229,11 +205,7 @@ def permeability_ensemble_fidelity(
             np.finfo(float).eps,
         )
         correlation = None
-        if (
-            train_gamma.size > 1
-            and float(np.std(train_gamma)) > 0.0
-            and float(np.std(generated_gamma)) > 0.0
-        ):
+        if train_gamma.size > 1 and float(np.std(train_gamma)) > 0.0 and float(np.std(generated_gamma)) > 0.0:
             correlation = float(np.corrcoef(train_gamma, generated_gamma)[0, 1])
         variogram_payload[direction] = {
             "lag_distance_m": train_distance.tolist(),
@@ -250,9 +222,7 @@ def permeability_ensemble_fidelity(
         "generated_field_count": int(generated.shape[0]),
         "spatial_stride_cells": spatial_stride,
         "marginal": {
-            "wasserstein_distance_log10": float(
-                wasserstein_distance(train_log, generated_log)
-            ),
+            "wasserstein_distance_log10": float(wasserstein_distance(train_log, generated_log)),
             "training_mean": float(np.mean(train_log)),
             "generated_mean": float(np.mean(generated_log)),
             "training_std": float(np.std(train_log, ddof=1)),
@@ -260,9 +230,7 @@ def permeability_ensemble_fidelity(
             "probabilities": probabilities.tolist(),
             "training_quantiles": train_quantiles.tolist(),
             "generated_quantiles": generated_quantiles.tolist(),
-            "quantile_absolute_errors": np.abs(
-                generated_quantiles - train_quantiles
-            ).tolist(),
+            "quantile_absolute_errors": np.abs(generated_quantiles - train_quantiles).tolist(),
         },
         "directional_variograms": variogram_payload,
         "decision_rule": None,
@@ -319,10 +287,7 @@ def closest_training_field_by_features(
 
     distances: list[float] = []
     for row in training_rows:
-        squared = [
-            ((generated_features[name] - row[name]) / scales[name]) ** 2
-            for name in FEATURE_NAMES
-        ]
+        squared = [((generated_features[name] - row[name]) / scales[name]) ** 2 for name in FEATURE_NAMES]
         distances.append(float(np.sqrt(np.mean(squared))))
 
     index = int(np.argmin(np.asarray(distances, dtype=np.float64)))
@@ -494,14 +459,10 @@ class TrainingPatchDistributionProfile:
                 "implementation": "release25 SimulationDatasetCuts",
                 "box_size_cells": int(self.box_size),
                 "skip_per_dir_cells": int(self.skip_per_dir),
-                "patch_population_per_training_field": int(
-                    self.patch_population_per_field
-                ),
+                "patch_population_per_training_field": int(self.patch_population_per_field),
                 "patch_population_total": int(self.patch_population_total),
                 "sampled_patch_count_for_diagnostics": int(self.sampled_patch_count),
-                "sampled_patch_count_per_field": [
-                    int(v) for v in self.sampled_patch_count_per_field
-                ],
+                "sampled_patch_count_per_field": [int(v) for v in self.sampled_patch_count_per_field],
                 "feature_spatial_stride_cells": int(self.feature_stride),
             },
             "minimum_k_m2": float(self.minimum_k),
@@ -556,9 +517,7 @@ def characterize_training_patch_distribution(
     for field_index, sample in enumerate(values):
         requested = base + (1 if field_index < remainder else 0)
         requested = max(requested, 1)
-        selected_indices = _evenly_spaced_indices(
-            len(positions), min(requested, len(positions))
-        )
+        selected_indices = _evenly_spaced_indices(len(positions), min(requested, len(positions)))
         counts.append(int(selected_indices.size))
         for patch_index in selected_indices:
             row, col = positions[int(patch_index)]
@@ -621,9 +580,7 @@ class TrainingCompatibilityDiagnostics:
 
     def finalize(self) -> dict[str, object]:
         if not self._rows:
-            raise RuntimeError(
-                "training compatibility diagnostics received no generated fields"
-            )
+            raise RuntimeError("training compatibility diagnostics received no generated fields")
         return {
             "reference_level": "full_field_secondary",
             "generated_field_count": len(self._rows),
@@ -693,9 +650,7 @@ class TrainingPatchCompatibilityDiagnostics:
 
     def finalize(self) -> dict[str, object]:
         if not self._rows:
-            raise RuntimeError(
-                "training patch compatibility diagnostics received no generated patches"
-            )
+            raise RuntimeError("training patch compatibility diagnostics received no generated patches")
         return {
             "reference_level": "release25_training_patch_primary",
             "generated_field_count": int(self._field_count),
@@ -727,9 +682,7 @@ def load_release25_permeability_normalization(
     try:
         stats = payload["Inputs"]["Permeability X [m^2]"]
     except (TypeError, KeyError) as exc:
-        raise ValueError(
-            "release25 info.yaml does not contain Inputs -> 'Permeability X [m^2]'"
-        ) from exc
+        raise ValueError("release25 info.yaml does not contain Inputs -> 'Permeability X [m^2]'") from exc
     result = {
         "source": str(source),
         "variable": "Permeability X [m^2]",
@@ -745,10 +698,6 @@ def load_release25_permeability_normalization(
             "these stats record the exact network-input normalization context."
         ),
     }
-    if not (
-        np.isfinite(result["min"])
-        and np.isfinite(result["max"])
-        and result["min"] < result["max"]
-    ):
+    if not (np.isfinite(result["min"]) and np.isfinite(result["max"]) and result["min"] < result["max"]):
         raise ValueError("invalid permeability normalization range in info.yaml")
     return result

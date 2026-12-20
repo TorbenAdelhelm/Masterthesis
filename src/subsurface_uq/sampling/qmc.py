@@ -1,7 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Iterator
 
 import numpy as np
 from scipy.stats import norm, qmc
@@ -85,8 +85,7 @@ class ScrambledSobolGaussianPermeabilitySampler:
             expected = (stop - start, *self.field_map.field_shape)
             if fields.shape != expected:
                 raise ValueError(
-                    "stochastic permeability map returned an unexpected shape; "
-                    f"expected {expected}, got {fields.shape}"
+                    f"stochastic permeability map returned an unexpected shape; expected {expected}, got {fields.shape}"
                 )
             if not np.all(np.isfinite(fields)):
                 raise ValueError("stochastic permeability map returned non-finite values")

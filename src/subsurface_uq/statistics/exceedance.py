@@ -1,7 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Sequence
 
 import numpy as np
 
@@ -22,7 +22,10 @@ class OnlineExceedanceStatistics:
 
     For each threshold ``tau`` this estimates
 
-    ``P(T - background_temperature >= tau)``
+    ``P(T - background_temperature > tau)``
+
+    (strict, the package-wide convention; for continuous fields the choice
+    has no effect)
 
     independently at every grid cell. ``update`` accepts either one ``[H,W]``
     temperature field or a batch ``[B,H,W]``.
@@ -53,7 +56,8 @@ class OnlineExceedanceStatistics:
     def field_shape(self) -> tuple[int, int] | None:
         if self._counts is None:
             return None
-        return tuple(int(value) for value in self._counts.shape[1:])
+        h, w = self._counts.shape[1:]
+        return int(h), int(w)
 
     def update(self, temperatures: Array) -> None:
         batch = np.asarray(temperatures)
@@ -70,9 +74,7 @@ class OnlineExceedanceStatistics:
         if self._counts is None:
             self._counts = np.zeros((len(self.thresholds), *shape), dtype=np.uint64)
         elif self._counts.shape[1:] != shape:
-            raise ValueError(
-                f"field shape changed from {self._counts.shape[1:]} to {shape}"
-            )
+            raise ValueError(f"field shape changed from {self._counts.shape[1:]} to {shape}")
 
         assert self._counts is not None
         background = np.asarray(self.background_temperature, dtype=batch.dtype)
@@ -83,7 +85,7 @@ class OnlineExceedanceStatistics:
             # spuriously above its intended threshold because of representation.
             threshold_value = np.asarray(threshold, dtype=batch.dtype)
             self._counts[index] += np.sum(
-                delta >= threshold_value,
+                delta > threshold_value,
                 axis=0,
                 dtype=np.uint64,
             )

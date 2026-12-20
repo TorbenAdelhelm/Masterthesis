@@ -4,11 +4,12 @@ Replay a completed temperature pilot with its exact Gaussian coordinate design,
 or draw a subset from one portable reference-field input artifact. No LGCNN
 prediction is rerun. Samples are selected by index, never agreement metrics.
 """
+
 from __future__ import annotations
 
 import argparse
-from hashlib import sha256
 import json
+from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -16,10 +17,10 @@ import numpy as np
 from scipy.special import ndtri
 from scipy.stats import qmc
 
-from ..io import sha256_file, runtime_versions
+from ..io import runtime_versions, sha256_file
 from ..sampling.input_model import load_conditional_kl_input_model
 from ..sampling.reference_field import ReferenceFieldLogGaussianPermeabilityMap
-from .reference_fields import reference_field_agreement, plot_reference_field_comparison
+from .reference_fields import plot_reference_field_comparison, reference_field_agreement
 
 
 def _canonical(value):
@@ -32,7 +33,7 @@ def _coordinates(dimension, count, seed, method):
     if method != "RQMC" or count & (count - 1):
         raise ValueError("RQMC requires a power-of-two design size")
     uniforms = qmc.Sobol(dimension, scramble=True, seed=seed).random_base2(int(np.log2(count)))
-    return ndtri(np.clip(uniforms, np.nextafter(0., 1.), np.nextafter(1., 0.)))
+    return ndtri(np.clip(uniforms, np.nextafter(0.0, 1.0), np.nextafter(1.0, 0.0)))
 
 
 def pilot_preview_sources(pilot_output, *, reference_run=None, scenario_ids=None, include_kl=False):
@@ -107,21 +108,25 @@ def pilot_preview_sources(pilot_output, *, reference_run=None, scenario_ids=None
         dimension = paired_dimension if sid in paired_ids else row["dimension"]
         if screen:
             dimension = row.get("coordinate_dimension", grouped_dimensions.get(sid, row["dimension"]))
-            if (isinstance(dimension, bool) or not isinstance(dimension, int)
-                    or dimension < row["dimension"]):
+            if isinstance(dimension, bool) or not isinstance(dimension, int) or dimension < row["dimension"]:
                 raise ValueError(f"invalid pilot coordinate dimension: {sid}")
             if sid in grouped_dimensions and dimension != grouped_dimensions[sid]:
                 raise ValueError(f"pilot coordinate dimension disagrees with paired KL group: {sid}")
-        sources.append({
-            "scenario_id": sid, "input_model": str(path),
-            "input_model_sha256": artifact["sha256"],
-            "config": row["config"], "method": context["method"],
-            "seed": context["seed"], "n_samples": context["n_samples"],
-            "coordinate_dimension": dimension,
-            "expected_fields": {r["sample_index"]: r["physical_field_sha256"] for r in diagnostics},
-            "pilot_context_id": recorded["context_id"],
-            "source_diagnostics_sha256": sha256_file(diagnostics_path),
-        })
+        sources.append(
+            {
+                "scenario_id": sid,
+                "input_model": str(path),
+                "input_model_sha256": artifact["sha256"],
+                "config": row["config"],
+                "method": context["method"],
+                "seed": context["seed"],
+                "n_samples": context["n_samples"],
+                "coordinate_dimension": dimension,
+                "expected_fields": {r["sample_index"]: r["physical_field_sha256"] for r in diagnostics},
+                "pilot_context_id": recorded["context_id"],
+                "source_diagnostics_sha256": sha256_file(diagnostics_path),
+            }
+        )
     if not sources:
         raise ValueError("no pilot scenarios match the selection")
     return sources
@@ -135,8 +140,11 @@ def export_reference_previews(sources, output_dir, *, sample_indices=(0, 1), sav
     PNGs are illustrations. Temporary selected arrays bound memory usage.
     """
     indices = list(sample_indices)
-    if (not indices or any(isinstance(i, bool) or not isinstance(i, int) or i < 0 for i in indices)
-            or len(set(indices)) != len(indices)):
+    if (
+        not indices
+        or any(isinstance(i, bool) or not isinstance(i, int) or i < 0 for i in indices)
+        or len(set(indices)) != len(indices)
+    ):
         raise ValueError("sample_indices must be distinct non-negative integers (zero-based)")
     if not sources or len({s["scenario_id"] for s in sources}) != len(sources):
         raise ValueError("distinct nonempty scenario sources required")
@@ -144,7 +152,11 @@ def export_reference_previews(sources, output_dir, *, sample_indices=(0, 1), sav
         if source["n_samples"] < 1 or max(indices) >= source["n_samples"] or source["seed"] < 0:
             raise ValueError("sample index outside the original design or invalid design size/seed")
         sid = source["scenario_id"]
-        if not sid or sid in {".", ".."} or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_" for c in sid):
+        if (
+            not sid
+            or sid in {".", ".."}
+            or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_" for c in sid)
+        ):
             raise ValueError("scenario IDs must be safe directory names")
     root = Path(output_dir).resolve()
     if root.exists() and any(root.iterdir()):
@@ -171,73 +183,119 @@ def export_reference_previews(sources, output_dir, *, sample_indices=(0, 1), sav
             if not np.allclose(cell, cell[0]):
                 raise ValueError("preview currently requires uniform square cells")
             reference_sha = sha256(np.ascontiguousarray(reference).tobytes()).hexdigest()
-            group_id = sha256(_canonical({"reference_sha256": reference_sha, "shape": list(reference.shape),
-                                          "cell_size_m": float(cell[0])}).encode()).hexdigest()[:20]
+            group_id = sha256(
+                _canonical(
+                    {"reference_sha256": reference_sha, "shape": list(reference.shape), "cell_size_m": float(cell[0])}
+                ).encode()
+            ).hexdigest()[:20]
             if group_id not in groups:
                 ref_path = (root if save_arrays else temp) / f"reference-{group_id}.npy"
                 np.save(ref_path, reference, allow_pickle=False)
-                groups[group_id] = {"reference": ref_path, "low": np.inf, "high": -np.inf, "residual": 0.}
+                groups[group_id] = {"reference": ref_path, "low": np.inf, "high": -np.inf, "residual": 0.0}
             directory = root / source["scenario_id"]
             directory.mkdir()
             cfg = source.get("config") or (model.payload.get("scenario") or {}).get("config", {})
             artifact_config = (model.payload.get("scenario") or {}).get("config")
             if artifact_config is not None and cfg != artifact_config:
                 raise ValueError("preview scenario config disagrees with the input artifact")
-            run_label = cfg.get("reference_run", model.payload.get("source_metadata", {}).get("reference_run", "reference"))
+            run_label = cfg.get(
+                "reference_run", model.payload.get("source_metadata", {}).get("reference_run", "reference")
+            )
             label = f"{run_label} | {field_map.center} centering"
             if cfg:
-                truncation = f"energy={cfg['energy_threshold']:g}" if cfg.get("energy_threshold") is not None else f"modes={field_map.dimension}"
+                truncation = (
+                    f"energy={cfg['energy_threshold']:g}"
+                    if cfg.get("energy_threshold") is not None
+                    else f"modes={field_map.dimension}"
+                )
                 sigma = cfg.get("sigma_R", field_map.prior.std_log10_k)
                 covariance = cfg.get("covariance_family", field_map.prior.covariance_model)
                 label += f" | sigma_R={sigma:g} | {covariance} | {truncation}"
             for index in indices:
-                field = np.ascontiguousarray(field_map.map_coordinates(coordinates[index, :field_map.dimension]), dtype=np.float32)
+                field = np.ascontiguousarray(
+                    field_map.map_coordinates(coordinates[index, : field_map.dimension]), dtype=np.float32
+                )
                 digest = sha256(field.tobytes()).hexdigest()
                 expected = source.get("expected_fields")
                 if expected is not None and digest != expected[index]:
-                    raise ValueError(f"regenerated field does not match the queried pilot input: {source['scenario_id']} sample {index}")
+                    raise ValueError(
+                        f"regenerated field does not match the queried pilot input: {source['scenario_id']} sample {index}"
+                    )
                 agreement = reference_field_agreement(reference, field)
                 group = groups[group_id]
-                group["low"] = min(group["low"], *agreement["reference_log10_range"], *agreement["generated_log10_range"])
-                group["high"] = max(group["high"], *agreement["reference_log10_range"], *agreement["generated_log10_range"])
+                group["low"] = min(
+                    group["low"], *agreement["reference_log10_range"], *agreement["generated_log10_range"]
+                )
+                group["high"] = max(
+                    group["high"], *agreement["reference_log10_range"], *agreement["generated_log10_range"]
+                )
                 group["residual"] = max(group["residual"], agreement["log10_max_abs_difference"])
                 field_path = (directory if save_arrays else temp) / f"{source['scenario_id']}-sample-{index:04d}.npy"
                 np.save(field_path, field, allow_pickle=False)
-                records.append({"scenario_id": source["scenario_id"], "sample_index": index,
-                                "input_model_sha256": sha256_file(path), "config": cfg,
-                                "permeability_convention": model.payload.get("source_metadata", {}).get("permeability_convention", "artifact-declared"),
-                                "sampling": {key: source[key] for key in ("method", "seed", "n_samples")},
-                                "coordinate_dimension": dimension, "map_dimension": field_map.dimension,
-                                "pilot_context_id": source.get("pilot_context_id"),
-                                "pilot_input_hash_verified": expected is not None,
-                                "source_diagnostics_sha256": source.get("source_diagnostics_sha256"),
-                                "physical_field_sha256": digest, "reference_array_sha256": reference_sha,
-                                "group_id": group_id, "cell_size_m": float(cell[0]),
-                                "agreement": agreement, "_field": field_path, "_label": label})
+                records.append(
+                    {
+                        "scenario_id": source["scenario_id"],
+                        "sample_index": index,
+                        "input_model_sha256": sha256_file(path),
+                        "config": cfg,
+                        "permeability_convention": model.payload.get("source_metadata", {}).get(
+                            "permeability_convention", "artifact-declared"
+                        ),
+                        "sampling": {key: source[key] for key in ("method", "seed", "n_samples")},
+                        "coordinate_dimension": dimension,
+                        "map_dimension": field_map.dimension,
+                        "pilot_context_id": source.get("pilot_context_id"),
+                        "pilot_input_hash_verified": expected is not None,
+                        "source_diagnostics_sha256": source.get("source_diagnostics_sha256"),
+                        "physical_field_sha256": digest,
+                        "reference_array_sha256": reference_sha,
+                        "group_id": group_id,
+                        "cell_size_m": float(cell[0]),
+                        "agreement": agreement,
+                        "_field": field_path,
+                        "_label": label,
+                    }
+                )
                 print(f"Reconstructed {source['scenario_id']} sample {index}", flush=True)
             del model, field_map, reference, field, coordinates
         for record in records:
             group = groups[record["group_id"]]
             low, high = group["low"], group["high"]
-            limits = (low - .05, high + .05) if low == high else (low, high)
+            limits = (low - 0.05, high + 0.05) if low == high else (low, high)
             residual_limit = max(group["residual"], 1e-6)
             destination = root / record["scenario_id"] / f"sample-{record['sample_index']:04d}.comparison.png"
             reference = np.load(group["reference"], allow_pickle=False)
             field = np.load(record["_field"], allow_pickle=False)
-            plot_reference_field_comparison(reference, field, destination,
-                cell_size_m=record["cell_size_m"], title=f"{record['_label']}\nGenerated input sample {record['sample_index']} (zero-based)",
-                log10_limits=limits, residual_limit=residual_limit, agreement=record["agreement"])
-            record.update(png=str(destination.relative_to(root)), png_sha256=sha256_file(destination),
-                          generated_npy=str(record["_field"].relative_to(root)) if save_arrays else None,
-                          reference_npy=str(group["reference"].relative_to(root)) if save_arrays else None,
-                          shared_log10_limits=list(limits), shared_log10_ratio_limit=residual_limit)
+            plot_reference_field_comparison(
+                reference,
+                field,
+                destination,
+                cell_size_m=record["cell_size_m"],
+                title=f"{record['_label']}\nGenerated input sample {record['sample_index']} (zero-based)",
+                log10_limits=limits,
+                residual_limit=residual_limit,
+                agreement=record["agreement"],
+            )
+            record.update(
+                png=str(destination.relative_to(root)),
+                png_sha256=sha256_file(destination),
+                generated_npy=str(record["_field"].relative_to(root)) if save_arrays else None,
+                reference_npy=str(group["reference"].relative_to(root)) if save_arrays else None,
+                shared_log10_limits=list(limits),
+                shared_log10_ratio_limit=residual_limit,
+            )
             record.pop("_field")
             record.pop("_label")
-        report = {"schema_version": 1, "sample_indices_zero_based": indices, "save_arrays": save_arrays,
-                  "selection": "explicit indices only; no agreement-based selection, filtering or rejection",
-                  "scales": "shared full-range permeability and symmetric log-ratio scales per identical reference/grid within this export",
-                  "output_type": "generated permeability inputs; not LGCNN temperature outputs",
-                  "runtime": runtime_versions(("numpy", "scipy", "matplotlib")), "samples": records}
+        report = {
+            "schema_version": 1,
+            "sample_indices_zero_based": indices,
+            "save_arrays": save_arrays,
+            "selection": "explicit indices only; no agreement-based selection, filtering or rejection",
+            "scales": "shared full-range permeability and symmetric log-ratio scales per identical reference/grid within this export",
+            "output_type": "generated permeability inputs; not LGCNN temperature outputs",
+            "runtime": runtime_versions(("numpy", "scipy", "matplotlib")),
+            "samples": records,
+        }
         (root / "manifest.json").write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")
     return report
 
@@ -245,35 +303,67 @@ def export_reference_previews(sources, output_dir, *, sample_indices=(0, 1), sav
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
-    source.add_argument("--pilot-output", help="Completed temperature pilot directory; reproduce and hash-check its exact queried inputs")
+    source.add_argument(
+        "--pilot-output",
+        help="Completed temperature pilot directory; reproduce and hash-check its exact queried inputs",
+    )
     source.add_argument("--input-model", help="One reference-field artifact for a standalone coordinate design")
     parser.add_argument("--output-dir", required=True)
-    parser.add_argument("--sample-indices", type=int, nargs="+", default=[0, 1], help="Zero-based indices, chosen before inspecting agreement")
-    parser.add_argument("--save-arrays", action="store_true", help="Also retain selected float32 NPY inputs and their nominal reference")
+    parser.add_argument(
+        "--sample-indices",
+        type=int,
+        nargs="+",
+        default=[0, 1],
+        help="Zero-based indices, chosen before inspecting agreement",
+    )
+    parser.add_argument(
+        "--save-arrays", action="store_true", help="Also retain selected float32 NPY inputs and their nominal reference"
+    )
     parser.add_argument("--reference-run", help="Pilot scenario filter, e.g. RUN_2")
     parser.add_argument("--scenario-ids", nargs="+", help="Explicit pilot scenario IDs; may include KL variants")
-    parser.add_argument("--include-kl", action="store_true", help="Include extra KL variants for legacy pilots; kernel screens include all recorded variants by default")
-    parser.add_argument("--n-samples", type=int, help="Original full standalone design size, not the number of exported images")
+    parser.add_argument(
+        "--include-kl",
+        action="store_true",
+        help="Include extra KL variants for legacy pilots; kernel screens include all recorded variants by default",
+    )
+    parser.add_argument(
+        "--n-samples", type=int, help="Original full standalone design size, not the number of exported images"
+    )
     parser.add_argument("--seed", type=int)
     parser.add_argument("--method", choices=("MC", "RQMC"))
-    parser.add_argument("--coordinate-dimension", type=int, help="Standalone shared-design dimension; defaults to the map dimension")
+    parser.add_argument(
+        "--coordinate-dimension", type=int, help="Standalone shared-design dimension; defaults to the map dimension"
+    )
     args = parser.parse_args(argv)
     if args.pilot_output:
         if any(v is not None for v in (args.n_samples, args.seed, args.method, args.coordinate_dimension)):
             parser.error("pilot coordinate design is frozen; do not override seed/method/design size/dimension")
-        sources = pilot_preview_sources(args.pilot_output, reference_run=args.reference_run,
-                                        scenario_ids=args.scenario_ids, include_kl=args.include_kl)
+        sources = pilot_preview_sources(
+            args.pilot_output,
+            reference_run=args.reference_run,
+            scenario_ids=args.scenario_ids,
+            include_kl=args.include_kl,
+        )
     else:
         if args.reference_run or args.scenario_ids or args.include_kl:
             parser.error("pilot scenario filters require --pilot-output")
         if args.n_samples is None or args.seed is None or args.method is None:
             parser.error("standalone mode requires explicit --n-samples, --seed and --method")
         path = Path(args.input_model).resolve()
-        sources = [{"scenario_id": "standalone", "input_model": str(path),
-                    "input_model_sha256": sha256_file(path), "n_samples": args.n_samples,
-                    "seed": args.seed, "method": args.method, "coordinate_dimension": args.coordinate_dimension}]
-    report = export_reference_previews(sources, args.output_dir, sample_indices=args.sample_indices,
-                                      save_arrays=args.save_arrays)
+        sources = [
+            {
+                "scenario_id": "standalone",
+                "input_model": str(path),
+                "input_model_sha256": sha256_file(path),
+                "n_samples": args.n_samples,
+                "seed": args.seed,
+                "method": args.method,
+                "coordinate_dimension": args.coordinate_dimension,
+            }
+        ]
+    report = export_reference_previews(
+        sources, args.output_dir, sample_indices=args.sample_indices, save_arrays=args.save_arrays
+    )
     print(f"Saved {len(report['samples'])} input comparison PNGs to {Path(args.output_dir).resolve()}")
     return 0
 

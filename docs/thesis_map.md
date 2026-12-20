@@ -27,8 +27,10 @@ subsurface-uq-thesis run E4 --help
 | 8.4 | PCE with Hermite basis | `pce/regression.py`, `pce/basis.py` |
 | 8.5 | Sobol indices from PCE coefficients | `pce/sobol.py` (also written to every saved PCE result) |
 | 8.5 | HSIC dependence screen | `statistics/dependence.py` |
-| 8.6 | Plume length (streamline or connected region) | `statistics/plume.py` |
+| 8.6 | Exceedance `P(ΔT > threshold)`, strict everywhere | `statistics/exceedance.py`, `statistics/pixel_qrf.py`, `QuantileRegressionForest.predict_exceedance` |
+| 8.6 | Plume length (connected region; streamline variant as cross-check) | `statistics/plume.py` |
 | 8.6 | Exceedance probability, warming area, receptors | `statistics/exceedance.py`, `statistics/temperature_risk.py` |
+| 8.7 | Fan charts at the receptors and over the run budget | `visualization/fan_chart.py` (RQ1 writes `<variant>/figures/qoi/receptor_fan_chart.png`) |
 | 8.7 | Maps, dashboard | `visualization/` |
 | 9.3 | Quantile regression forest, G statistic, pooled quantiles | `statistics/quantile_forest.py` |
 | 9.4–9.5 | Pixel-wise QRF on ΔT, marginal quantile and exceedance maps | `statistics/pixel_qrf.py` |

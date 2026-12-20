@@ -46,7 +46,10 @@ class OnlineFieldStatistics:
 
     @property
     def field_shape(self) -> tuple[int, int] | None:
-        return None if self.mean is None else tuple(int(v) for v in self.mean.shape)
+        if self.mean is None:
+            return None
+        h, w = self.mean.shape
+        return int(h), int(w)
 
     def update(self, values: Array) -> None:
         batch = np.asarray(values, dtype=np.float64)
@@ -61,9 +64,7 @@ class OnlineFieldStatistics:
 
         shape = tuple(int(v) for v in batch.shape[1:])
         if self.mean is not None and self.mean.shape != shape:
-            raise ValueError(
-                f"field shape changed from {self.mean.shape} to {shape}"
-            )
+            raise ValueError(f"field shape changed from {self.mean.shape} to {shape}")
 
         batch_count = int(batch.shape[0])
         batch_mean = batch.mean(axis=0)
@@ -88,11 +89,7 @@ class OnlineFieldStatistics:
         total = self.count + batch_count
         delta = batch_mean - self.mean
         self.mean = self.mean + delta * (batch_count / total)
-        self.m2 = (
-            self.m2
-            + batch_m2
-            + delta * delta * (self.count * batch_count / total)
-        )
+        self.m2 = self.m2 + batch_m2 + delta * delta * (self.count * batch_count / total)
         self.minimum = np.minimum(self.minimum, batch_min)
         self.maximum = np.maximum(self.maximum, batch_max)
         self.count = total

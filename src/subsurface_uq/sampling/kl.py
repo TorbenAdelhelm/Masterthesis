@@ -38,6 +38,7 @@ def matern32_correlation_matrix(
     root3_r = np.sqrt(3.0) * scaled_distance
     return (1.0 + root3_r) * np.exp(-root3_r)
 
+
 def exponential_correlation_matrix(
     size: int,
     domain_length_m: float,
@@ -106,10 +107,7 @@ def _correlation_matrix(
         return exponential_correlation_matrix(size, domain_length_m, length_scale_m)
     if covariance_model == "gaussian":
         return gaussian_correlation_matrix(size, domain_length_m, length_scale_m)
-    raise ValueError(
-        "covariance_model must be 'matern32', 'exponential' or 'gaussian' "
-        "for the factorized KL map"
-    )
+    raise ValueError("covariance_model must be 'matern32', 'exponential' or 'gaussian' for the factorized KL map")
 
 
 def _sorted_psd_eigendecomposition(matrix: Array) -> tuple[Array, Array]:
@@ -189,10 +187,7 @@ class KLLogGaussianPermeabilityMap:
             raise ValueError("energy_threshold must lie in (0, 1]")
         self.covariance_model = str(self.covariance_model).strip().lower()
         if self.covariance_model not in {"matern32", "exponential", "gaussian"}:
-            raise ValueError(
-                "factorized KL covariance_model must be 'matern32', "
-                "'exponential' or 'gaussian'"
-            )
+            raise ValueError("factorized KL covariance_model must be 'matern32', 'exponential' or 'gaussian'")
 
         self.shape = (int(self.shape[0]), int(self.shape[1]))
         self.domain_size_m = (
@@ -210,15 +205,9 @@ class KLLogGaussianPermeabilityMap:
 
         total_modes = self.shape[0] * self.shape[1]
         self._requested_n_modes = None if self.n_modes is None else int(self.n_modes)
-        self._selection_method = (
-            "energy_threshold" if self._requested_n_modes is None else "fixed_n_modes"
-        )
-        if self._requested_n_modes is not None and not (
-            1 <= self._requested_n_modes <= total_modes
-        ):
-            raise ValueError(
-                f"n_modes must lie in [1, {total_modes}], got {self._requested_n_modes}"
-            )
+        self._selection_method = "energy_threshold" if self._requested_n_modes is None else "fixed_n_modes"
+        if self._requested_n_modes is not None and not (1 <= self._requested_n_modes <= total_modes):
+            raise ValueError(f"n_modes must lie in [1, {total_modes}], got {self._requested_n_modes}")
 
         corr_y = _correlation_matrix(
             self.covariance_model,
@@ -235,10 +224,7 @@ class KLLogGaussianPermeabilityMap:
         self._eigvals_y, self._eigvecs_y = _sorted_psd_eigendecomposition(corr_y)
         self._eigvals_x, self._eigvecs_x = _sorted_psd_eigendecomposition(corr_x)
 
-        product_values = (
-            self.std_log10_k**2
-            * np.multiply.outer(self._eigvals_y, self._eigvals_x)
-        )
+        product_values = self.std_log10_k**2 * np.multiply.outer(self._eigvals_y, self._eigvals_x)
         flat_values = product_values.ravel()
         order = np.argsort(flat_values)[::-1]
         sorted_values = flat_values[order]
@@ -268,8 +254,7 @@ class KLLogGaussianPermeabilityMap:
         self._spatial_dimension = int(selected_count)
         global_trace = self.global_mean_std_log10_k**2 * self.shape[0] * self.shape[1]
         self._retained_energy_fraction = float(
-            (np.sum(self._eigenvalues, dtype=np.float64) + global_trace)
-            / (self._total_variance + global_trace)
+            (np.sum(self._eigenvalues, dtype=np.float64) + global_trace) / (self._total_variance + global_trace)
         )
 
     @property
@@ -330,16 +315,10 @@ class KLLogGaussianPermeabilityMap:
 
         vectors_y = self._eigvecs_y[:, self._mode_y]
         vectors_x = self._eigvecs_x[:, self._mode_x]
-        spatial = (
-            vectors_y[rows, :]
-            * vectors_x[cols, :]
-            * np.sqrt(self._eigenvalues)[None, :]
-        )
+        spatial = vectors_y[rows, :] * vectors_x[cols, :] * np.sqrt(self._eigenvalues)[None, :]
         if self.global_mean_std_log10_k <= 0.0:
             return spatial
-        return np.column_stack(
-            (np.full(rows.shape[0], self.global_mean_std_log10_k), spatial)
-        )
+        return np.column_stack((np.full(rows.shape[0], self.global_mean_std_log10_k), spatial))
 
     def mode_matrix_at_coordinates(self, coordinates_yx_m: Array) -> Array:
         """Return truncated-KL loadings at continuous local (y,x) coordinates.
@@ -394,18 +373,12 @@ class KLLogGaussianPermeabilityMap:
         if np.any(eig_y <= 0.0) or np.any(eig_x <= 0.0):
             raise RuntimeError("selected one-dimensional KL eigenvalues must be positive")
 
-        extended_y = (
-            corr_y @ self._eigvecs_y[:, self._mode_y]
-        ) / eig_y[None, :]
-        extended_x = (
-            corr_x @ self._eigvecs_x[:, self._mode_x]
-        ) / eig_x[None, :]
+        extended_y = (corr_y @ self._eigvecs_y[:, self._mode_y]) / eig_y[None, :]
+        extended_x = (corr_x @ self._eigvecs_x[:, self._mode_x]) / eig_x[None, :]
         spatial = extended_y * extended_x * np.sqrt(self._eigenvalues)[None, :]
         if self.global_mean_std_log10_k <= 0.0:
             return spatial
-        return np.column_stack(
-            (np.full(coordinates.shape[0], self.global_mean_std_log10_k), spatial)
-        )
+        return np.column_stack((np.full(coordinates.shape[0], self.global_mean_std_log10_k), spatial))
 
     def map_log10_coordinates_at_points(
         self,
@@ -418,6 +391,7 @@ class KLLogGaussianPermeabilityMap:
         basis = self.mode_matrix_at_coordinates(coordinates_yx_m)
         values = self.mean_log10_k + xi @ basis.T
         return values[0] if single else values
+
     @property
     def metadata(self) -> dict[str, object]:
         return {
@@ -445,15 +419,9 @@ class KLLogGaussianPermeabilityMap:
         if single:
             coordinates = coordinates[None, :]
         if coordinates.ndim != 2:
-            raise ValueError(
-                "coordinates must have shape [m] or [B,m], "
-                f"got {coordinates.shape}"
-            )
+            raise ValueError(f"coordinates must have shape [m] or [B,m], got {coordinates.shape}")
         if coordinates.shape[1] != self.dimension:
-            raise ValueError(
-                f"expected stochastic dimension {self.dimension}, "
-                f"got {coordinates.shape[1]}"
-            )
+            raise ValueError(f"expected stochastic dimension {self.dimension}, got {coordinates.shape[1]}")
         if not np.all(np.isfinite(coordinates)):
             raise ValueError("stochastic coordinates must be finite")
         return coordinates, single
@@ -501,10 +469,13 @@ class KLLogGaussianPermeabilityMap:
         weights = np.zeros((unique_y.size, unique_x.size), dtype=np.float64)
         weights[compact_y, compact_x] = self._eigenvalues
         variance = np.einsum(
-            "ya,ac,xc->yx", self._eigvecs_y[:, unique_y] ** 2, weights,
-            self._eigvecs_x[:, unique_x] ** 2, optimize=True,
+            "ya,ac,xc->yx",
+            self._eigvecs_y[:, unique_y] ** 2,
+            weights,
+            self._eigvecs_x[:, unique_x] ** 2,
+            optimize=True,
         )
-        return variance + self.global_mean_std_log10_k ** 2
+        return variance + self.global_mean_std_log10_k**2
 
     def map_coordinates(self, coordinates: Array) -> Array:
         """Map standard-normal KL coordinates to physical permeability fields."""

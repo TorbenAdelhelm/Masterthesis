@@ -1,11 +1,5 @@
 from .base import PermeabilitySampler
 from .boreholes import BoreholeObservationSet, sample_borehole_observations
-from .reference_conditioning import (
-    ConditionalReferenceFFTSampler,
-    LocationPriorSpec,
-    SyntheticReferenceMeasurements,
-    draw_reference_measurements,
-)
 from .calibration import (
     SUPPORTED_CALIBRATION_MODELS,
     CovarianceCalibrationResult,
@@ -40,26 +34,19 @@ from .exact_kriging import (
     exact_simple_kriging_posterior,
     exact_simple_kriging_predict_points,
 )
-from .munich_measurements import (
-    MunichHydraulicConductivityMeasurements,
-    ReferenceHorizontalGrid,
-    aggregate_measurements_by_reference_cell,
-    hydraulic_conductivity_to_intrinsic_permeability,
-    load_munich_hydraulic_conductivity_measurements,
-    load_reference_horizontal_grid,
-)
 from .geospatial import (
     GEOREFERENCE_SWEEP_REPRESENTATIONS,
-    LGCNNDomainGeoreference,
     RAW_TO_GEO_TRANSFORMS,
+    LGCNNDomainGeoreference,
     ReferencePermeabilitySurface,
+    geographic_to_raw_field,
     infer_lgcnn_domain_georeference,
     load_reference_permeability_surface,
     load_reference_permeability_sweep_surfaces,
     orient_raw_field,
-    geographic_to_raw_field,
     summarize_georeference_sweep,
 )
+from .input_model import ConditionalKLInputModel, load_conditional_kl_input_model
 from .kl import (
     KLLogGaussianPermeabilityMap,
     exponential_correlation_matrix,
@@ -70,7 +57,15 @@ from .kriging import (
     ConditionalKLLogGaussianPermeabilityMap,
     ContinuousPointConditionalKLLogGaussianPermeabilityMap,
 )
-from .input_model import ConditionalKLInputModel, load_conditional_kl_input_model
+from .lhs import NestedLatinHypercubeGaussianPermeabilitySampler, is_latin_hypercube, nested_latin_hypercube
+from .munich_measurements import (
+    MunichHydraulicConductivityMeasurements,
+    ReferenceHorizontalGrid,
+    aggregate_measurements_by_reference_cell,
+    hydraulic_conductivity_to_intrinsic_permeability,
+    load_munich_hydraulic_conductivity_measurements,
+    load_reference_horizontal_grid,
+)
 from .new_domain import NewLGCNNDomain, select_new_lgcnn_domain
 from .normal_score import (
     EmpiricalNormalScoreTransform,
@@ -92,14 +87,20 @@ from .perlin_coordinates import (
     PerlinCoordinatePermeabilityMap,
 )
 from .qmc import ScrambledSobolGaussianPermeabilitySampler
-from .lhs import NestedLatinHypercubeGaussianPermeabilitySampler, is_latin_hypercube, nested_latin_hypercube
+from .radial_exponential import RadialExponentialPermeabilitySampler
+from .reference_conditioning import (
+    ConditionalReferenceFFTSampler,
+    LocationPriorSpec,
+    SyntheticReferenceMeasurements,
+    draw_reference_measurements,
+)
 from .training_compatibility import (
     RELEASE25_REALK_MODEL_DOI,
     RELEASE25_REALK_PATCH_BOX_SIZE,
     RELEASE25_REALK_PATCH_SKIP,
     RELEASE25_REALK_RAW_DATA_DOI,
-    RELEASE25_REALK_TRAINING_DATA_DOI,
     RELEASE25_REALK_SCALING_FIELDS,
+    RELEASE25_REALK_TRAINING_DATA_DOI,
     RELEASE25_REALK_TRAINING_FIELDS,
     RELEASE25_REALK_VALIDATION_FIELDS,
     TrainingCompatibilityDiagnostics,
@@ -107,14 +108,13 @@ from .training_compatibility import (
     TrainingPatchCompatibilityDiagnostics,
     TrainingPatchDistributionProfile,
     characterize_training_distribution,
-    closest_training_field_by_features,
     characterize_training_patch_distribution,
+    closest_training_field_by_features,
     load_release25_permeability_normalization,
     permeability_ensemble_fidelity,
     permeability_field_features,
     release25_patch_positions,
 )
-from .radial_exponential import RadialExponentialPermeabilitySampler
 
 __all__ = [
     "ConditionalReferenceFFTSampler",

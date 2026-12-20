@@ -6,9 +6,7 @@ from .uq import plot_monte_carlo_archive
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        description="Create spatial Monte Carlo/UQ plots from a saved .npz result."
-    )
+    parser = argparse.ArgumentParser(description="Create spatial Monte Carlo/UQ plots from a saved .npz result.")
     parser.add_argument("--input", required=True, help="Saved Monte Carlo .npz archive.")
     parser.add_argument("--output-dir", required=True)
     parser.add_argument(

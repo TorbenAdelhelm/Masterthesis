@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
+from typing import Any
 
 import numpy as np
 from scipy.interpolate import RegularGridInterpolator
@@ -36,7 +37,8 @@ class ReferencePermeabilitySurface:
 
     @property
     def shape(self) -> tuple[int, int]:
-        return tuple(int(v) for v in self.values.shape)
+        h, w = self.values.shape
+        return int(h), int(w)
 
     @property
     def spacing_x_m(self) -> float:
@@ -100,19 +102,11 @@ class LGCNNDomainGeoreference:
         y = np.asarray(y_m, dtype=np.float64)
         if include_boundary:
             return (
-                (x >= self.west_edge_m)
-                & (x <= self.east_edge_m)
-                & (y >= self.south_edge_m)
-                & (y <= self.north_edge_m)
+                (x >= self.west_edge_m) & (x <= self.east_edge_m) & (y >= self.south_edge_m) & (y <= self.north_edge_m)
             )
-        return (
-            (x > self.west_edge_m)
-            & (x < self.east_edge_m)
-            & (y > self.south_edge_m)
-            & (y < self.north_edge_m)
-        )
+        return (x > self.west_edge_m) & (x < self.east_edge_m) & (y > self.south_edge_m) & (y < self.north_edge_m)
 
-    def to_dict(self) -> dict[str, object]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "schema_version": 1,
             "run_name": self.run_name,
@@ -143,18 +137,16 @@ class LGCNNDomainGeoreference:
 
 
 GEOREFERENCE_SWEEP_REPRESENTATIONS = tuple(
-    (column, z_mode)
-    for column in ("K_P10", "K_P50", "K_P90")
-    for z_mode in ("top", "bottom", "log_geomean")
+    (column, z_mode) for column in ("K_P10", "K_P50", "K_P90") for z_mode in ("top", "bottom", "log_geomean")
 )
 
 
 def summarize_georeference_sweep(
-    rows: list[dict[str, object]],
+    rows: list[dict[str, Any]],
     *,
     run_names: Iterable[str],
     max_unit_shift_spread_log10: float = 0.15,
-) -> dict[str, object]:
+) -> dict[str, Any]:
     """Assess whether any reference representation maps consistently across runs.
 
     A representation is called defensible only when every requested run produced
@@ -170,38 +162,26 @@ def summarize_georeference_sweep(
     if float(max_unit_shift_spread_log10) < 0.0:
         raise ValueError("max_unit_shift_spread_log10 must be non-negative")
 
-    grouped: dict[tuple[str, str], list[dict[str, object]]] = {}
+    grouped: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for row in rows:
         key = (str(row["reference_column"]), str(row["reference_z_mode"]))
         grouped.setdefault(key, []).append(row)
 
-    representation_summaries: list[dict[str, object]] = []
+    representation_summaries: list[dict[str, Any]] = []
     for column, z_mode in GEOREFERENCE_SWEEP_REPRESENTATIONS:
         group = grouped.get((column, z_mode), [])
         by_run = {str(row["run_name"]): row for row in group}
         complete = all(run in by_run for run in requested_runs)
-        usable = [
-            by_run[run]
-            for run in requested_runs
-            if run in by_run and not by_run[run].get("error")
-        ]
+        usable = [by_run[run] for run in requested_runs if run in by_run and not by_run[run].get("error")]
         validated_all = (
-            complete
-            and len(usable) == len(requested_runs)
-            and all(bool(row.get("validated", False)) for row in usable)
+            complete and len(usable) == len(requested_runs) and all(bool(row.get("validated", False)) for row in usable)
         )
         transforms = {str(row["transform"]) for row in usable if row.get("transform")}
-        transform_consistent = (
-            len(usable) == len(requested_runs) and len(transforms) == 1
-        )
+        transform_consistent = len(usable) == len(requested_runs) and len(transforms) == 1
         unit_interpretations = {
-            str(row["unit_shift_interpretation"])
-            for row in usable
-            if row.get("unit_shift_interpretation")
+            str(row["unit_shift_interpretation"]) for row in usable if row.get("unit_shift_interpretation")
         }
-        interpretation_consistent = (
-            len(usable) == len(requested_runs) and len(unit_interpretations) == 1
-        )
+        interpretation_consistent = len(usable) == len(requested_runs) and len(unit_interpretations) == 1
         shifts = np.asarray(
             [
                 float(row["log10_unit_shift_raw_minus_reference"])
@@ -210,25 +190,14 @@ def summarize_georeference_sweep(
             ],
             dtype=np.float64,
         )
-        shift_spread = (
-            float(np.max(shifts) - np.min(shifts))
-            if shifts.size == len(requested_runs)
-            else float("inf")
-        )
-        shift_consistent = (
-            np.isfinite(shift_spread)
-            and shift_spread <= float(max_unit_shift_spread_log10)
-        )
+        shift_spread = float(np.max(shifts) - np.min(shifts)) if shifts.size == len(requested_runs) else float("inf")
+        shift_consistent = np.isfinite(shift_spread) and shift_spread <= float(max_unit_shift_spread_log10)
         correlations = np.asarray(
             [float(row["correlation"]) for row in usable if row.get("correlation") is not None],
             dtype=np.float64,
         )
         rmses = np.asarray(
-            [
-                float(row["centered_rmse_log10"])
-                for row in usable
-                if row.get("centered_rmse_log10") is not None
-            ],
+            [float(row["centered_rmse_log10"]) for row in usable if row.get("centered_rmse_log10") is not None],
             dtype=np.float64,
         )
         coverages = np.asarray(
@@ -239,12 +208,7 @@ def summarize_georeference_sweep(
             ],
             dtype=np.float64,
         )
-        defensible = bool(
-            validated_all
-            and transform_consistent
-            and shift_consistent
-            and interpretation_consistent
-        )
+        defensible = bool(validated_all and transform_consistent and shift_consistent and interpretation_consistent)
         representation_summaries.append(
             {
                 "reference_column": column,
@@ -256,39 +220,25 @@ def summarize_georeference_sweep(
                 "consistent_transform": next(iter(transforms)) if len(transforms) == 1 else None,
                 "unit_shift_consistent": bool(shift_consistent),
                 "unit_shift_interpretation_consistent": bool(interpretation_consistent),
-                "unit_shift_spread_log10": (
-                    None if not np.isfinite(shift_spread) else shift_spread
-                ),
+                "unit_shift_spread_log10": (None if not np.isfinite(shift_spread) else shift_spread),
                 "mean_correlation": (
-                    float(np.mean(correlations))
-                    if correlations.size == len(requested_runs)
-                    else None
+                    float(np.mean(correlations)) if correlations.size == len(requested_runs) else None
                 ),
-                "min_correlation": (
-                    float(np.min(correlations))
-                    if correlations.size == len(requested_runs)
-                    else None
-                ),
-                "mean_centered_rmse_log10": (
-                    float(np.mean(rmses)) if rmses.size == len(requested_runs) else None
-                ),
-                "max_centered_rmse_log10": (
-                    float(np.max(rmses)) if rmses.size == len(requested_runs) else None
-                ),
+                "min_correlation": (float(np.min(correlations)) if correlations.size == len(requested_runs) else None),
+                "mean_centered_rmse_log10": (float(np.mean(rmses)) if rmses.size == len(requested_runs) else None),
+                "max_centered_rmse_log10": (float(np.max(rmses)) if rmses.size == len(requested_runs) else None),
                 "min_reference_coverage_fraction": (
-                    float(np.min(coverages))
-                    if coverages.size == len(requested_runs)
-                    else None
+                    float(np.min(coverages)) if coverages.size == len(requested_runs) else None
                 ),
                 "defensible": defensible,
             }
         )
 
-    defensible = [item for item in representation_summaries if item["defensible"]]
-    selected: dict[str, object] | None = None
-    if defensible:
+    defensible_items = [item for item in representation_summaries if item["defensible"]]
+    selected: dict[str, Any] | None = None
+    if defensible_items:
         selected = sorted(
-            defensible,
+            defensible_items,
             key=lambda item: (
                 -float(item["mean_correlation"]),
                 float(item["mean_centered_rmse_log10"]),
@@ -296,23 +246,18 @@ def summarize_georeference_sweep(
             ),
         )[0]
 
-    summary_by_key = {
-        (item["reference_column"], item["reference_z_mode"]): item
-        for item in representation_summaries
-    }
-    augmented_rows: list[dict[str, object]] = []
+    summary_by_key = {(item["reference_column"], item["reference_z_mode"]): item for item in representation_summaries}
+    augmented_rows: list[dict[str, Any]] = []
     for row in rows:
         rep = summary_by_key[(str(row["reference_column"]), str(row["reference_z_mode"]))]
         augmented = dict(row)
-        for key, value in rep.items():
-            if key not in {"reference_column", "reference_z_mode"}:
-                augmented[f"representation_{key}"] = value
-        augmented["consistent_defensible_mapping_exists"] = bool(defensible)
-        augmented["unique_defensible_representation"] = len(defensible) == 1
+        for name, value in rep.items():
+            if name not in {"reference_column", "reference_z_mode"}:
+                augmented[f"representation_{name}"] = value
+        augmented["consistent_defensible_mapping_exists"] = bool(defensible_items)
+        augmented["unique_defensible_representation"] = len(defensible_items) == 1
         augmented["selected_representation"] = (
-            None
-            if selected is None
-            else f"{selected['reference_column']}:{selected['reference_z_mode']}"
+            None if selected is None else f"{selected['reference_column']}:{selected['reference_z_mode']}"
         )
         augmented["selected_representation_row"] = bool(
             selected is not None
@@ -324,9 +269,9 @@ def summarize_georeference_sweep(
     return {
         "run_names": list(requested_runs),
         "max_unit_shift_spread_log10": float(max_unit_shift_spread_log10),
-        "consistent_defensible_mapping_exists": bool(defensible),
-        "defensible_representation_count": len(defensible),
-        "unique_defensible_representation": len(defensible) == 1,
+        "consistent_defensible_mapping_exists": bool(defensible_items),
+        "defensible_representation_count": len(defensible_items),
+        "unique_defensible_representation": len(defensible_items) == 1,
         "selected_representation": selected,
         "representations": representation_summaries,
         "rows": augmented_rows,
@@ -383,6 +328,7 @@ def geographic_to_raw_field(field_yx: Array, transform: str) -> Array:
         raise ValueError(f"unknown raw-to-geographic transform {transform!r}")
     return orient_raw_field(field_yx, inverse[transform])
 
+
 def _column_index(column: str, n_columns: int) -> int:
     column = str(column).upper()
     if n_columns >= 6:
@@ -419,8 +365,7 @@ def load_reference_permeability_sweep_surfaces(
                 continue
             if len(parts) < 6:
                 raise ValueError(
-                    "the nine-way georeference sweep requires the six-column "
-                    "X Y Z K_P10 K_P50 K_P90 reference table"
+                    "the nine-way georeference sweep requires the six-column X Y Z K_P10 K_P50 K_P90 reference table"
                 )
             try:
                 x = float(parts[0])
@@ -472,9 +417,7 @@ def load_reference_permeability_sweep_surfaces(
     y_to_i = {value: index for index, value in enumerate(y_values.tolist())}
     column_names = ("K_P10", "K_P50", "K_P90")
     arrays = {
-        (column, mode): np.full(
-            (y_values.size, x_values.size), np.nan, dtype=np.float64
-        )
+        (column, mode): np.full((y_values.size, x_values.size), np.nan, dtype=np.float64)
         for column, mode in GEOREFERENCE_SWEEP_REPRESENTATIONS
     }
 
@@ -488,9 +431,7 @@ def load_reference_permeability_sweep_surfaces(
             if np.isfinite(bottom_values[column_index]):
                 arrays[(column, "bottom")][iy, ix] = bottom_values[column_index]
             if counts[column_index] > 0:
-                arrays[(column, "log_geomean")][iy, ix] = 10.0 ** (
-                    log_sum[column_index] / counts[column_index]
-                )
+                arrays[(column, "log_geomean")][iy, ix] = 10.0 ** (log_sum[column_index] / counts[column_index])
 
     return {
         (column, mode): ReferencePermeabilitySurface(
@@ -541,14 +482,12 @@ def load_reference_permeability_surface(
                 detected_columns = len(parts)
                 value_index = _column_index(column, detected_columns)
             if len(parts) != detected_columns:
-                raise ValueError(
-                    f"inconsistent column count at line {line_number}: "
-                    f"{len(parts)} vs {detected_columns}"
-                )
+                raise ValueError(f"inconsistent column count at line {line_number}: {len(parts)} vs {detected_columns}")
             try:
                 x = float(parts[0])
                 y = float(parts[1])
                 z = float(parts[2])
+                assert value_index is not None
                 value = float(parts[value_index])
             except (ValueError, TypeError) as exc:
                 raise ValueError(f"invalid numeric reference row {line_number}") from exc
@@ -566,6 +505,7 @@ def load_reference_permeability_surface(
                 if prior is None or z < prior[0]:
                     state[key] = (z, value)
             elif mode == "nearest":
+                assert z_value_m is not None  # checked above for mode 'nearest'
                 distance = abs(z - float(z_value_m))
                 prior = state.get(key)
                 if prior is None or distance < prior[0]:
@@ -659,9 +599,9 @@ def _coarse_candidates(
 
     rows = np.arange(0, coarse.shape[0], max(1, int(anchor_stride)), dtype=np.int64)
     cols = np.arange(0, coarse.shape[1], max(1, int(anchor_stride)), dtype=np.int64)
-    ay, ax = np.meshgrid(rows, cols, indexing="ij")
-    ay = ay.reshape(-1)
-    ax = ax.reshape(-1)
+    grid_y, grid_x = np.meshgrid(rows, cols, indexing="ij")
+    ay = grid_y.reshape(-1)
+    ax = grid_x.reshape(-1)
     raw_anchor = coarse[ay, ax]
     required = max(3, int(np.ceil(min_coverage * raw_anchor.size)))
     candidates: list[tuple[float, int, int, float, float, int]] = []
@@ -696,9 +636,7 @@ def _unit_shift_interpretation(
     density_kg_m3: float,
     gravity_m_s2: float,
 ) -> str:
-    hydraulic_to_intrinsic = float(
-        np.log10(dynamic_viscosity_pa_s / (density_kg_m3 * gravity_m_s2))
-    )
+    hydraulic_to_intrinsic = float(np.log10(dynamic_viscosity_pa_s / (density_kg_m3 * gravity_m_s2)))
     same_error = abs(shift)
     conversion_error = abs(shift - hydraulic_to_intrinsic)
     if conversion_error + 0.15 < same_error:
@@ -708,10 +646,7 @@ def _unit_shift_interpretation(
         )
     if same_error + 0.15 < conversion_error:
         return "reference_values_behave_like_intrinsic_permeability_m2"
-    return (
-        "unit_relation_ambiguous; "
-        f"hydraulic_to_intrinsic_expected_log10_shift={hydraulic_to_intrinsic:.6f}"
-    )
+    return f"unit_relation_ambiguous; hydraulic_to_intrinsic_expected_log10_shift={hydraulic_to_intrinsic:.6f}"
 
 
 def infer_lgcnn_domain_georeference(
@@ -773,25 +708,17 @@ def infer_lgcnn_domain_georeference(
     best: tuple[float, float, float, int, str, float, float, int, int] | None = None
     for _, transform, coarse_iy, coarse_ix, _, _, _ in coarse_all:
         geo = orient_raw_field(raw, transform)
-        sample_rows = np.arange(
-            0, geo.shape[0], max(1, int(refine_sample_stride_cells)), dtype=np.int64
-        )
-        sample_cols = np.arange(
-            0, geo.shape[1], max(1, int(refine_sample_stride_cells)), dtype=np.int64
-        )
-        sy, sx = np.meshgrid(sample_rows, sample_cols, indexing="ij")
-        sy = sy.reshape(-1)
-        sx = sx.reshape(-1)
+        sample_rows = np.arange(0, geo.shape[0], max(1, int(refine_sample_stride_cells)), dtype=np.int64)
+        sample_cols = np.arange(0, geo.shape[1], max(1, int(refine_sample_stride_cells)), dtype=np.int64)
+        grid_y, grid_x = np.meshgrid(sample_rows, sample_cols, indexing="ij")
+        sy = grid_y.reshape(-1)
+        sx = grid_x.reshape(-1)
         raw_sample = np.log10(geo[sy, sx])
 
         ratio_x = reference.spacing_x_m / raw_cell_size_m
         ratio_y = reference.spacing_y_m / raw_cell_size_m
-        initial_x_center = float(
-            reference.x_m[coarse_ix] - (0.5 * ratio_x - 0.5) * raw_cell_size_m
-        )
-        initial_y_center = float(
-            reference.y_m[coarse_iy] - (0.5 * ratio_y - 0.5) * raw_cell_size_m
-        )
+        initial_x_center = float(reference.x_m[coarse_ix] - (0.5 * ratio_x - 0.5) * raw_cell_size_m)
+        initial_y_center = float(reference.y_m[coarse_iy] - (0.5 * ratio_y - 0.5) * raw_cell_size_m)
         offsets = np.arange(
             -float(refine_radius_m),
             float(refine_radius_m) + 0.5 * refine_step,

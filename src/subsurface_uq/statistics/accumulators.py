@@ -51,7 +51,7 @@ class FieldStatisticsAccumulator:
 
 @dataclass
 class ExceedanceProbabilityAccumulator:
-    """Accumulator for empirical spatial probabilities ``P(T-T_bg >= tau)``."""
+    """Accumulator for empirical spatial probabilities ``P(T-T_bg > tau)``."""
 
     thresholds: Sequence[float]
     background_temperature: float
