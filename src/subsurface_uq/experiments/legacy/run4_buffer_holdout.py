@@ -16,14 +16,14 @@ from threadpoolctl import threadpool_limits
 
 from .borehole_comparison import exact_law
 from .workbook_sites import write_table
-from ..io import sha256_file
-from ..sampling.borehole_residual import fit_residual_law
-from ..sampling.munich_measurements import (
+from ...io import sha256_file
+from ...sampling.borehole_residual import fit_residual_law
+from ...sampling.munich_measurements import (
     hydraulic_conductivity_to_intrinsic_permeability,
     load_munich_hydraulic_conductivity_measurements,
 )
-from ..sampling.workbook_prior import fit_wells
-from ..validation.measurement_model import balanced_block_folds, block_coordinates, buffered_training_mask
+from ...sampling.workbook_prior import fit_wells
+from ...validation.measurement_model import balanced_block_folds, block_coordinates, buffered_training_mask
 
 
 BLOCK_M = 2000.

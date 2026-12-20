@@ -5,7 +5,7 @@ The default workflow exports workbook records whose recorded coordinates fall in
 ```powershell
 $data = "data"
 $book = (Get-ChildItem "$data/Messdaten/*/kf_werte_190201.xlsx").FullName
-python -m subsurface_uq.experiments.borehole_locations --dataset-root "$data/Trainingsdaten/dataset_100hp_giant_real_fixP0_0025" --workbook "$book" --parent "$data/tiffs/Cond_20.tif" --output-dir run_output/workbook_boreholes/all_runs
+python -m subsurface_uq.experiments.legacy.borehole_locations --dataset-root "$data/Trainingsdaten/dataset_100hp_giant_real_fixP0_0025" --workbook "$book" --parent "$data/tiffs/Cond_20.tif" --output-dir run_output/workbook_boreholes/all_runs
 ```
 
 For one native NPY field, replace `--dataset-root ...` with `--reference data/reference_cases/RUN_4/RUN_4.reference.npy`. Dataset mode reads the cell size from `settings.yaml` and uses the initial PFLOTRAN permeability or the original input HDF5 for an input-only RUN. Each field is registered independently. Per-RUN coordinates are zero-based in the input array.
@@ -43,10 +43,10 @@ Install the repository with the `geostat` extra. From the repository root, run t
 ```powershell
 $data = "data"
 $book = (Get-ChildItem "$data/Messdaten/*/kf_werte_190201.xlsx").FullName
-python -m subsurface_uq.experiments.borehole_locations --rank-proxies --reference data/reference_cases/RUN_4/RUN_4.reference.npy --workbook "$book" --parent "$data/tiffs/Cond_20.tif" --output-dir run_output/borehole_locations/RUN_4
+python -m subsurface_uq.experiments.legacy.borehole_locations --rank-proxies --reference data/reference_cases/RUN_4/RUN_4.reference.npy --workbook "$book" --parent "$data/tiffs/Cond_20.tif" --output-dir run_output/borehole_locations/RUN_4
 ```
 
-The installed command is `subsurface-uq-borehole-locations`. Supply another positive 2-D reference in native intrinsic permeability (m²) to analyze a different RUN. Each RUN receives its own registration. Defaults are 600 locations, a 5 m native cell, a 100 m local variance radius, 4 km comparison blocks and 200 m minimum spacing for new proposals.
+The installed command is `python -m subsurface_uq.experiments.legacy.borehole_locations`. Supply another positive 2-D reference in native intrinsic permeability (m²) to analyze a different RUN. Each RUN receives its own registration. Defaults are 600 locations, a 5 m native cell, a 100 m local variance radius, 4 km comparison blocks and 200 m minimum spacing for new proposals.
 
 ## How coordinates enter the list
 

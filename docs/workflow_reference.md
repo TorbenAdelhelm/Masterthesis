@@ -320,7 +320,7 @@ frequency and permeability range
 A five-sample end-to-end smoke run is:
 
 ```bash
-python -m subsurface_uq.experiments.release25_perlin \
+python -m subsurface_uq.experiments.legacy.release25_perlin \
   --release25-repo external/release25-repo/Heat-Plume-Prediction \
   --cnn1-dir models/LGCNN_step1_randomK \
   --cnn2-dir models/LGCNN_step3_randomK \
@@ -359,7 +359,7 @@ Perlin Monte Carlo command. It fits on a Latin-hypercube design and validates
 against a separate expensive LGCNN ensemble:
 
 ```bash
-python -m subsurface_uq.experiments.release25_perlin_pce \
+python -m subsurface_uq.experiments.legacy.release25_perlin_pce \
   --release25-repo external/release25-repo/Heat-Plume-Prediction \
   --cnn1-dir models/LGCNN_step1_randomK \
   --cnn2-dir models/LGCNN_step3_randomK \

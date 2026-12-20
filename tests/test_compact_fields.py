@@ -11,7 +11,7 @@ from threadpoolctl import threadpool_limits
 
 from subsurface_uq.experiments import controlled_field_benchmark as b
 from subsurface_uq.experiments.compact_fields import storage_estimate,_source_digest
-from subsurface_uq.experiments.regenerate_input import regenerate
+from subsurface_uq.experiments.legacy.regenerate_input import regenerate
 from subsurface_uq.sampling.conditional_density import condition_sample_batch,prefix_moments
 from subsurface_uq.sampling.controlled_fields import KnownMeanConditioner,physical_permeability
 from subsurface_uq.sampling.gstools_reference import GSToolsReferenceSpec

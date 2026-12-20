@@ -20,12 +20,12 @@ from scipy.spatial.distance import cdist
 from scipy.special import ndtr, ndtri
 import yaml
 
-from ..io import sha256_file, git_head, runtime_versions
-from ..sampling.munich_measurements import load_munich_hydraulic_conductivity_measurements
-from ..validation.measurement_model import (MODELS, spatial_partition, development_cv, fit_model,
+from ...io import sha256_file, git_head, runtime_versions
+from ...sampling.munich_measurements import load_munich_hydraulic_conductivity_measurements
+from ...validation.measurement_model import (MODELS, spatial_partition, development_cv, fit_model,
     spatial_scores, paired_block_bootstrap, block_coordinates)
-from ..validation.reconstruction import predictive_scores
-from .reference_conditioning import _identity, _relative_path, _write, _positive_integer
+from ...validation.reconstruction import predictive_scores
+from ..reference_conditioning import _identity, _relative_path, _write, _positive_integer
 
 
 _KEYS={"measurements","sheet_name","stratigraphy","groundwater_state","coordinate_assumption",
@@ -130,7 +130,7 @@ def read_measurements(source,cfg):
 
 
 def source_hashes(source,workbook):
-    files=[source,workbook,*sorted(Path(__file__).parents[1].rglob("*.py"))]
+    files=[source,workbook,*sorted(Path(__file__).parents[2].rglob("*.py"))]
     return {str(p):sha256_file(p) for p in files}
 
 
@@ -155,7 +155,7 @@ def plan(source,cfg,output):
     for p,hsh in sources.items():
         path=Path(p)
         if path.suffix==".py":
-            rel=Path("subsurface_uq")/path.relative_to(Path(__file__).parents[1])
+            rel=Path("subsurface_uq")/path.relative_to(Path(__file__).parents[2])
         elif path==source:
             rel=Path("configuration.yaml")
         else:

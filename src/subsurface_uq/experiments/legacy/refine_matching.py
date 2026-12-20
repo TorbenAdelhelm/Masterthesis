@@ -10,11 +10,11 @@ from filelock import FileLock
 import numpy as np
 
 from .gradual_matching import checkpoint, read_checked, status, verify_model
-from .localized_scan import atomic_json
+from ..localized_scan import atomic_json
 from .run_recovery import RUNS, load_model
 from .run_recovery_scores import write_csv
-from ..io import sha256_file
-from ..sampling.controlled_fields import physical_permeability
+from ...io import sha256_file
+from ...sampling.controlled_fields import physical_permeability
 
 
 def refine_joint(points,evaluate,width):

@@ -25,8 +25,8 @@ D is the full-native-grid RMSE of log₁₀(k) against r. The report also evalua
 From the repository root with the archived `run_output/run_recovery` outputs available:
 
 ```powershell
-python -m subsurface_uq.experiments.gradual_matching
-python -m subsurface_uq.experiments.refine_matching
+python -m subsurface_uq.experiments.legacy.gradual_matching
+python -m subsurface_uq.experiments.legacy.refine_matching
 python -m subsurface_uq.visualization.gradual_matching
 ```
 

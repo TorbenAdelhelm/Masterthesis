@@ -1,4 +1,4 @@
-from subsurface_uq.experiments.release25_perlin_pce import build_parser
+from subsurface_uq.experiments.legacy.release25_perlin_pce import build_parser
 from subsurface_uq.sampling import (
     RELEASE25_PERLIN_DEFAULT_SEED,
     RELEASE25_SYNTHETIC_BACKGROUND_TEMPERATURE_C,

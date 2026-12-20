@@ -4,6 +4,7 @@ from .design import (iid_uniform_design, latin_hypercube_uniform_design,
 from .io import PCE_RESULT_SCHEMA_VERSION, save_pce_proof_of_concept_result
 from .qoi import MeanTemperatureAnomaly, TemperatureFunctional
 from .regression import PolynomialChaosRegressor
+from .sobol import SobolIndices, pce_sobol_indices, sobol_from_coefficients
 from .workflow import (
     CoordinateQoIEvaluator,
     PCEDiagnostics,
@@ -20,6 +21,9 @@ __all__ = [
     "PCEProofOfConceptResult",
     "PCE_RESULT_SCHEMA_VERSION",
     "PolynomialChaosRegressor",
+    "SobolIndices",
+    "pce_sobol_indices",
+    "sobol_from_coefficients",
     "TemperatureFunctional",
     "evaluate_orthonormal_legendre",
     "evaluate_orthonormal_hermite",

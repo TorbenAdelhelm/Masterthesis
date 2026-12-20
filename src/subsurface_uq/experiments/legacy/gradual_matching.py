@@ -10,13 +10,13 @@ import numpy as np
 from scipy.linalg import cho_solve
 from threadpoolctl import threadpool_limits
 
-from .localized_scan import atomic_json
+from ..localized_scan import atomic_json
 from .run_recovery import RUNS, load_model
 from .run_recovery_scores import rms, temperature_metrics, write_csv
-from ..io import sha256_file
-from ..sampling.borehole_residual import BoreholeLaw
-from ..sampling.controlled_fields import physical_permeability
-from ..sampling.gstools_reference import GSToolsReferenceSpec
+from ...io import sha256_file
+from ...sampling.borehole_residual import BoreholeLaw
+from ...sampling.controlled_fields import physical_permeability
+from ...sampling.gstools_reference import GSToolsReferenceSpec
 
 
 def anchor_field(reference, cells, readings, spacing, law):

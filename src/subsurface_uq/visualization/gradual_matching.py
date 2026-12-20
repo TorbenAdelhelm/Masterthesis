@@ -15,8 +15,8 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Rectangle
 import numpy as np
 
-from ..experiments.run_recovery import RUNS
-from ..experiments.run_recovery_scores import PLUME_C, rms, write_csv
+from ..experiments.legacy.run_recovery import RUNS
+from ..experiments.legacy.run_recovery_scores import PLUME_C, rms, write_csv
 from ..io import sha256_file
 from ..sampling.controlled_fields import physical_permeability
 from ..validation.temperature import center_crop_2d

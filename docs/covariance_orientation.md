@@ -16,10 +16,10 @@ All three have equal correlation-ellipse area at a given correlation level. An o
 
 ## Run the comparison
 
-From the repository root, this command evaluates the three input models. Omit `--propagate` to run without model assets or new temperature predictions. The console entry point is `subsurface-uq-covariance-orientation`.
+From the repository root, this command evaluates the three input models. Omit `--propagate` to run without model assets or new temperature predictions. The console entry point is `python -m subsurface_uq.experiments.legacy.covariance_orientation`.
 
 ```bash
-python -m subsurface_uq.experiments.covariance_orientation \
+python -m subsurface_uq.experiments.legacy.covariance_orientation \
   --study-dir run_output/linux_import/RUN_4 \
   --case RUN_4_gaussian/truth-0000/balanced-000/n-0128 \
   --flow-angle-deg 90 --folds 4 --block-size-m 2000 --buffer-m 350 \

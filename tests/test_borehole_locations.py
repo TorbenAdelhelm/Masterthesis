@@ -7,7 +7,7 @@ import pytest
 from scipy.ndimage import gaussian_filter
 from scipy.spatial.distance import cdist
 
-from subsurface_uq.experiments.borehole_locations import (
+from subsurface_uq.experiments.legacy.borehole_locations import (
     DIVISOR, evaluate_scores, features, local_variance, run, select_locations,
 )
 from subsurface_uq.sampling.raster_registration import coarse_match, register_reference
@@ -94,7 +94,7 @@ def test_end_to_end_known_rotated_footprint_and_measured_vs_map_values(tmp_path)
     # at row level and reduce to a single traceable conditioning input.
     from zipfile import ZipFile
     from io import StringIO
-    from subsurface_uq.experiments.borehole_locations import main
+    from subsurface_uq.experiments.legacy.borehole_locations import main
 
     mapped = tmp_path/"documented"
     base = ["--workbook",str(args.workbook),"--parent",str(tif),"--output-dir",str(mapped)]
@@ -115,8 +115,8 @@ def test_end_to_end_known_rotated_footprint_and_measured_vs_map_values(tmp_path)
 def test_dataset_mode_accounts_for_missing_and_empty_runs(tmp_path, monkeypatch):
     from zipfile import ZipFile
     import yaml
-    from subsurface_uq.experiments import workbook_sites as ws
-    from subsurface_uq.experiments.borehole_locations import main
+    from subsurface_uq.experiments.legacy import workbook_sites as ws
+    from subsurface_uq.experiments.legacy.borehole_locations import main
 
     root = tmp_path/"dataset"
     root.mkdir()

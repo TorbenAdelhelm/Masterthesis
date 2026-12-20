@@ -3,7 +3,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from subsurface_uq.experiments.borehole_comparison import generate
+from subsurface_uq.experiments.legacy.borehole_comparison import generate
 from subsurface_uq.sampling.borehole_residual import BoreholeLaw
 from subsurface_uq.sampling.gstools_reference import GSToolsReferenceSpec
 

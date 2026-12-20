@@ -19,10 +19,10 @@ import numpy as np
 from numpy.lib.format import open_memmap
 import yaml
 
-from ..io import git_head, runtime_versions, sha256_file
-from ..sampling.gstools_reference import GSToolsReferenceFFTSampler
-from ..sampling.reference_conditioning import ConditionalReferenceFFTSampler, _covariance, draw_reference_measurements
-from .reference_conditioning import _identity, _relative_path, _seed, _write, _write_observations, load_config as load_base
+from ...io import git_head, runtime_versions, sha256_file
+from ...sampling.gstools_reference import GSToolsReferenceFFTSampler
+from ...sampling.reference_conditioning import ConditionalReferenceFFTSampler, _covariance, draw_reference_measurements
+from ..reference_conditioning import _identity, _relative_path, _seed, _write, _write_observations, load_config as load_base
 
 
 def cached_prior(prior, seeds, destination):
@@ -226,12 +226,12 @@ def run_study(config_path,output_dir):
     output = Path(output_dir).resolve()
     if output.exists():
         raise ValueError("use a fresh output directory")
-    sources = [source,base_source,*Path(__file__).parents[1].rglob("*.py"),*[v["path"] for v in references.values()],
+    sources = [source,base_source,*Path(__file__).parents[2].rglob("*.py"),*[v["path"] for v in references.values()],
                *[v["weights_path"] for v in references.values() if v["weights_path"] is not None]]
     hashes = {str(p):sha256_file(p) for p in sources}
     output.mkdir(parents=True)
     manifest = {"status":"running","config":cfg,"conditioning_config":base,"source_sha256":hashes,
-        "code_commit":git_head(Path(__file__).parents[3]),"runtime":runtime_versions(("numpy","scipy","gstools","matplotlib")),
+        "code_commit":git_head(Path(__file__).parents[4]),"runtime":runtime_versions(("numpy","scipy","gstools","matplotlib")),
         "grid":"original native reference grid; no coarsening or KL truncation","sample_filtering":None,
         "reference_pooling":None,"policy_pooling":None,"temperature_model_evaluated":False,
         "method":"blocked Matheron conditioning of cached float64 full FFT prior draws; same scalar sampler seed/noise map",

@@ -38,7 +38,7 @@ by the terminal boundary event.
 ## Recommended smoke test
 
 ```bash
-python -m subsurface_uq.experiments.release25_perlin_pce \
+python -m subsurface_uq.experiments.legacy.release25_perlin_pce \
   --release25-repo external/release25-repo/Heat-Plume-Prediction \
   --cnn1-dir models/LGCNN_step1_randomK \
   --cnn2-dir models/LGCNN_step3_randomK \
@@ -65,7 +65,7 @@ For PCE runs, diagnostics include the training/validation phase, design index, s
 coordinate `xi`, mapped Perlin offset, streamline pass, heat-pump index for slow/failing
 trajectories, velocity ranges, timings, and RHS-evaluation counts.
 
-The same streamline mode options are available in `subsurface_uq.experiments.release25_perlin`
+The same streamline mode options are available in `subsurface_uq.experiments.legacy.release25_perlin`
 for the Monte Carlo baseline.
 
 ## Reproducibility and thesis use

@@ -6,7 +6,7 @@ import numpy as np
 import rasterio
 from rasterio.transform import from_origin
 
-from subsurface_uq.experiments.historical_realistic_reconstruction import build_parser
+from subsurface_uq.experiments.legacy.historical_realistic_reconstruction import build_parser
 from subsurface_uq.sampling.historical_realistic import (
     HISTORICAL_HYDRAULIC_TO_PERMEABILITY_DIVISOR,
     HISTORICAL_PARENT_CRS,

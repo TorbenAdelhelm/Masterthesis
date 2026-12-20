@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 import yaml
 
-from subsurface_uq.experiments.real_k_training_support import main
+from subsurface_uq.experiments.legacy.real_k_training_support import main
 from subsurface_uq.experiments.reference_field_permeability import coarsen_reference
 from subsurface_uq.sampling.calibration import estimate_directional_variograms
 from subsurface_uq.sampling.darus_real import RELEASE25_INITIAL_TIME_GROUP, RELEASE25_PERMEABILITY_DATASET

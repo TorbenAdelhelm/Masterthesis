@@ -11,10 +11,10 @@ import tempfile
 import h5py
 import numpy as np
 
-from .localized_scan import atomic_json
+from ..localized_scan import atomic_json
 from .run_recovery import FINAL, INITIAL, SHAPE, load_model
-from ..io import sha256_file
-from ..validation.temperature import center_crop_2d
+from ...io import sha256_file
+from ...validation.temperature import center_crop_2d
 
 CASES = (("SITE_2","exact"),("SITE_2","residual"),("SITE_3","exact"))
 

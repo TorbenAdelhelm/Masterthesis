@@ -15,15 +15,15 @@ import numpy as np
 from threadpoolctl import threadpool_limits
 
 from .borehole_comparison import exact_law, generate
-from .localized_scan import atomic_json, seed_for
-from ..io import sha256_file
-from ..sampling.borehole_residual import fit_residual_law
-from ..sampling.munich_measurements import load_munich_hydraulic_conductivity_measurements
-from ..sampling.workbook_prior import fit_wells
-from ..sampling.separable_gaussian import SeparableGaussianSampler
-from ..sampling.gstools_reference import GSToolsReferenceFFTSampler
-from ..surrogates.frozen_temperature import load_frozen_temperature_model
-from ..validation.temperature import center_crop_2d
+from ..localized_scan import atomic_json, seed_for
+from ...io import sha256_file
+from ...sampling.borehole_residual import fit_residual_law
+from ...sampling.munich_measurements import load_munich_hydraulic_conductivity_measurements
+from ...sampling.workbook_prior import fit_wells
+from ...sampling.separable_gaussian import SeparableGaussianSampler
+from ...sampling.gstools_reference import GSToolsReferenceFFTSampler
+from ...surrogates.frozen_temperature import load_frozen_temperature_model
+from ...validation.temperature import center_crop_2d
 
 RUNS = ("RUN_0","RUN_2","RUN_3","RUN_4")
 SHAPE = (2560,2560)

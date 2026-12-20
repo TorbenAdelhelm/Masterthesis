@@ -92,6 +92,7 @@ from .perlin_coordinates import (
     PerlinCoordinatePermeabilityMap,
 )
 from .qmc import ScrambledSobolGaussianPermeabilitySampler
+from .lhs import NestedLatinHypercubeGaussianPermeabilitySampler, is_latin_hypercube, nested_latin_hypercube
 from .training_compatibility import (
     RELEASE25_REALK_MODEL_DOI,
     RELEASE25_REALK_PATCH_BOX_SIZE,
@@ -174,6 +175,9 @@ __all__ = [
     "SUPPORTED_CALIBRATION_MODELS",
     "Release25PerlinPermeabilitySampler",
     "ScrambledSobolGaussianPermeabilitySampler",
+    "NestedLatinHypercubeGaussianPermeabilitySampler",
+    "is_latin_hypercube",
+    "nested_latin_hypercube",
     "TrainingCompatibilityDiagnostics",
     "TrainingDistributionProfile",
     "TrainingPatchCompatibilityDiagnostics",

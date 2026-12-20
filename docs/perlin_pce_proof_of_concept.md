@@ -28,7 +28,7 @@ Carlo experiment; PCE adds separate training and validation budgets and seeds.
 ```bash
 python -m pip install -e ".[test]"
 
-python -m subsurface_uq.experiments.release25_perlin_pce \
+python -m subsurface_uq.experiments.legacy.release25_perlin_pce \
   --release25-repo external/release25-repo/Heat-Plume-Prediction \
   --cnn1-dir models/LGCNN_step1_randomK \
   --cnn2-dir models/LGCNN_step3_randomK \
@@ -44,7 +44,7 @@ python -m subsurface_uq.experiments.release25_perlin_pce \
 ```
 
 The equivalent installed entry point is
-`subsurface-uq-release25-perlin-pce`. Relative paths are resolved from the
+`python -m subsurface_uq.experiments.legacy.release25_perlin_pce`. Relative paths are resolved from the
 current working directory, so the paths above assume that the command is run
 from the repository root. The command performs `n_train + n_validation`
 expensive LGCNN evaluations; the values above are an invocation example, not a

@@ -14,8 +14,8 @@ from matplotlib.colors import Normalize
 from matplotlib.lines import Line2D
 import numpy as np
 
-from ..experiments.run_recovery import RUNS
-from ..experiments.run_recovery_scores import write_csv
+from ..experiments.legacy.run_recovery import RUNS
+from ..experiments.legacy.run_recovery_scores import write_csv
 
 INK="#173747"
 TEAL="#17746a"

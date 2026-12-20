@@ -8,7 +8,7 @@ from scipy.optimize._numdiff import approx_derivative
 from scipy.spatial.distance import cdist
 import yaml
 
-from subsurface_uq.experiments import measurement_model_validation as workflow
+from subsurface_uq.experiments.legacy import measurement_model_validation as workflow
 from subsurface_uq.validation.measurement_model import (MeasurementModel, reml_objective, correlation,
     design_matrix, spatial_partition, balanced_block_folds, block_coordinates, buffered_training_mask,
     fit_model, paired_block_bootstrap)

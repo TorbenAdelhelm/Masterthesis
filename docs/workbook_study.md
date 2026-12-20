@@ -8,7 +8,7 @@ Run the following from the repository root with the geostatistical dependencies 
 
 ```powershell
 $book = (Get-ChildItem 'data/Messdaten/*/kf_werte_190201.xlsx').FullName
-python -m subsurface_uq.experiments.workbook_study --workbook "$book" --save-draws --output-dir run_output/workbook_study/boreholes_only
+python -m subsurface_uq.experiments.legacy.workbook_study --workbook "$book" --save-draws --output-dir run_output/workbook_study/boreholes_only
 python -m subsurface_uq.visualization.workbook_study run_output/workbook_study/boreholes_only
 ```
 
@@ -89,7 +89,7 @@ At SITE_1 the exploratory directional fit drove its long axis to the largest sit
 Use the same workbook and site-selection settings as the previous pilot. This command requires a spatial Gaussian kernel in all five sites and in every training fold. It saves the conditional median and four full-resolution draws per site.
 
 ```powershell
-python -m subsurface_uq.experiments.workbook_study --workbook "$book" --kernel gaussian --require-spatial --save-draws --output-dir run_output/workbook_study/boreholes_gaussian
+python -m subsurface_uq.experiments.legacy.workbook_study --workbook "$book" --kernel gaussian --require-spatial --save-draws --output-dir run_output/workbook_study/boreholes_gaussian
 python -m subsurface_uq.visualization.workbook_study run_output/workbook_study/boreholes_gaussian --output run_output/workbook_study/boreholes_gaussian/Gaussian_Borehole_Study.pdf
 ```
 
@@ -112,9 +112,9 @@ From the repository root, after the Gaussian workbook run with saved draws:
 ```powershell
 $exact = 'run_output/workbook_study/boreholes_gaussian'
 $study = 'run_output/workbook_study/nugget_comparison'
-python -m subsurface_uq.experiments.borehole_comparison --input $exact --out "$study/inputs"
-python -m subsurface_uq.experiments.borehole_temperatures --input $exact --out "$study/temperatures" --arm exact
-python -m subsurface_uq.experiments.borehole_temperatures --input "$study/inputs" --out "$study/temperatures" --arm residual
+python -m subsurface_uq.experiments.legacy.borehole_comparison --input $exact --out "$study/inputs"
+python -m subsurface_uq.experiments.legacy.borehole_temperatures --input $exact --out "$study/temperatures" --arm exact
+python -m subsurface_uq.experiments.legacy.borehole_temperatures --input "$study/inputs" --out "$study/temperatures" --arm residual
 python -m subsurface_uq.visualization.borehole_comparison --exact $exact --study $study
 ```
 

@@ -27,7 +27,7 @@ From the repository root, with the original workbook and the archived RUN mappin
 
 ```powershell
 $book = (Get-ChildItem 'data/Messdaten/*/kf_werte_190201.xlsx').FullName
-python -m subsurface_uq.experiments.run4_buffer_holdout --workbook $book
+python -m subsurface_uq.experiments.legacy.run4_buffer_holdout --workbook $book
 python -m subsurface_uq.visualization.run4_buffer_holdout
 ```
 

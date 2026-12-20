@@ -13,13 +13,13 @@ from filelock import FileLock
 from scipy.ndimage import uniform_filter
 from scipy.spatial import cKDTree
 
-from ..sampling.historical_realistic import (
+from ...sampling.historical_realistic import (
     HISTORICAL_HYDRAULIC_TO_PERMEABILITY_DIVISOR as DIVISOR,
     HISTORICAL_PARENT_CRS,
     load_parent_hydraulic_conductivity_tif,
 )
 from .workbook_sites import inventory, map_workbook, sha
-from ..sampling.raster_registration import register_reference
+from ...sampling.raster_registration import register_reference
 
 
 def local_variance(field, radius):
