@@ -6,6 +6,7 @@ from typing import Mapping
 
 import numpy as np
 
+from .sobol import pce_sobol_indices
 from .workflow import PCEProofOfConceptResult
 
 PCE_RESULT_SCHEMA_VERSION = 1
@@ -26,6 +27,7 @@ def save_pce_proof_of_concept_result(
     run_metadata["result_schema_version"] = PCE_RESULT_SCHEMA_VERSION
     run_metadata["pce"] = result.regressor.metadata
     run_metadata["diagnostics"] = result.diagnostics.as_dict()
+    run_metadata["sobol"] = pce_sobol_indices(result.regressor).to_dict()
     run_metadata["n_train"] = int(result.train_coordinates.shape[0])
     run_metadata["n_validation"] = int(result.validation_coordinates.shape[0])
     metadata_json = json.dumps(run_metadata, indent=2, sort_keys=True)

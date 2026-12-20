@@ -183,11 +183,18 @@ def plot_mc_rqmc_comparison(
             marker="s",
             label=f"RQMC {statistic}",
         )
+        if all("lhs_rmse" in row for row in selected):
+            axis.plot(
+                [int(row["budget"]) for row in selected],
+                [float(row["lhs_rmse"]) for row in selected],
+                marker="^",
+                label=f"LHS {statistic}",
+            )
     axis.set_xscale("log", base=2)
     axis.set_yscale("log")
     axis.set_xlabel("LGCNN evaluations N")
     axis.set_ylabel("RMSE against empirical MC reference [degC]")
-    axis.set_title("Selected Gaussian input law: MC vs randomized QMC")
+    axis.set_title("Selected Gaussian input law: MC vs LHS vs randomized QMC")
     axis.legend()
     destination = root / "mc_vs_rqmc_rmse.png"
     figure.savefig(destination, dpi=180, bbox_inches="tight")

@@ -221,6 +221,59 @@ class QuantileRegressionForest:
                 out[block.start + row] = self._y_sorted[weights.indices[low:high][index]]
         return out
 
+    def predict_pooled_quantiles(
+        self, x: Array, groups: Array, probs: float | Sequence[float]
+    ) -> Array:
+        """Quantiles of equally weighted mixtures of conditional distributions.
+
+        Rows with the same ``groups`` label (integers ``0..G-1``) are pooled:
+        their weight vectors are averaged, so the result is the quantile of
+        ``F(z) = mean_r F(z | x_r)``. With rows = one grid point under many
+        input fields, this is the marginal distribution at that point, shape
+        ``[G, len(probs)]``.
+        """
+        features = self._check_fitted(x)
+        labels = np.asarray(groups, dtype=np.int64)
+        if labels.shape != (features.shape[0],) or labels.min(initial=0) < 0:
+            raise ValueError("groups must be non-negative integers, one per row")
+        levels = _as_probabilities(probs)
+        n_groups = int(labels.max()) + 1
+        counts = np.bincount(labels, minlength=n_groups)
+        if np.any(counts == 0):
+            raise ValueError("every group label 0..G-1 must occur")
+        assert self._y_sorted is not None
+        pooled = None
+        for block, weights in self._chunks(features):
+            rows = labels[block]
+            indicator = sparse.csr_matrix(
+                (1.0 / counts[rows], (rows, np.arange(rows.size))), shape=(n_groups, rows.size))
+            part = indicator @ weights
+            pooled = part if pooled is None else pooled + part
+        pooled = sparse.csr_matrix(pooled)
+        pooled.sort_indices()
+        out = np.empty((n_groups, levels.size))
+        for row in range(n_groups):
+            low, high = pooled.indptr[row], pooled.indptr[row + 1]
+            cdf = np.cumsum(pooled.data[low:high])
+            index = np.searchsorted(cdf, levels * cdf[-1] - 1e-12, side="left")
+            index = np.minimum(index, high - low - 1)
+            out[row] = self._y_sorted[pooled.indices[low:high][index]]
+        return out
+
+    def predict_pooled_exceedance(self, x: Array, groups: Array, threshold: float) -> Array:
+        """``P(Z > threshold)`` under the pooled mixture of each group, shape [G]."""
+        features = self._check_fitted(x)
+        labels = np.asarray(groups, dtype=np.int64)
+        if labels.shape != (features.shape[0],):
+            raise ValueError("groups must have one label per row")
+        assert self._y_sorted is not None
+        above = (self._y_sorted > float(threshold)).astype(float)
+        n_groups = int(labels.max()) + 1
+        total = np.zeros(n_groups)
+        for block, weights in self._chunks(features):
+            np.add.at(total, labels[block], weights @ above)
+        return total / np.bincount(labels, minlength=n_groups)
+
     def predict_interval(self, x: Array, level: float = 0.9) -> tuple[Array, Array]:
         """Symmetric prediction interval from quantiles ``(1-p)/2`` and ``(1+p)/2``."""
         if not 0.0 < level < 1.0:

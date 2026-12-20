@@ -60,6 +60,7 @@ class RQ1Config:
     streamline_slow_seconds: float
     random_k: bool
     retain_scratch: bool
+    comparison_methods: tuple[str, ...] = ("MC", "RQMC", "LHS")
 
     @property
     def max_budget(self) -> int:
@@ -90,6 +91,7 @@ class RQ1Config:
                 "budgets": list(self.budgets),
                 "comparison_budgets": list(self.comparison_budgets),
                 "repetitions": self.repetitions,
+                "comparison_methods": list(self.comparison_methods),
                 "main_seed": self.main_seed,
                 "repetition_seeds": list(self.repetition_seeds),
                 "batch_size": self.batch_size,
@@ -170,6 +172,10 @@ def load_rq1_config(
         raise ValueError("RQ1 sampling budgets must be powers of two")
     if not set(comparison).issubset(set(budgets)):
         raise ValueError("comparison_budgets must be a subset of budgets")
+
+    methods = tuple(str(v).upper() for v in sampling.get("comparison_methods", ("MC", "RQMC", "LHS")))
+    if not {"MC", "RQMC"}.issubset(methods) or not set(methods) <= {"MC", "RQMC", "LHS"}:
+        raise ValueError("sampling.comparison_methods must contain MC and RQMC, optionally LHS")
 
     repetitions = int(sampling.get("repetitions", 4))
     if repetitions <= 0:
@@ -371,6 +377,7 @@ def load_rq1_config(
         background_temperature=background,
         budgets=budgets,
         comparison_budgets=comparison,
+        comparison_methods=methods,
         repetitions=repetitions,
         main_seed=main_seed,
         repetition_seeds=repetition_seeds,

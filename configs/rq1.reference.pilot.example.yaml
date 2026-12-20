@@ -16,6 +16,8 @@ release25:
 sampling:
   budgets: [4, 8]
   comparison_budgets: [4, 8]
+  # MC and RQMC are required; LHS (nested, every budget an LHS prefix) is optional.
+  comparison_methods: [MC, RQMC, LHS]
   repetitions: 1
   main_seed: 5901
   repetition_seeds: [6901]

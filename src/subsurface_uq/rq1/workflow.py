@@ -21,6 +21,7 @@ from ..sampling import (
     PerlinCoordinatePermeabilityMap,
     load_conditional_kl_input_model,
     PermeabilityDiagnostics,
+    NestedLatinHypercubeGaussianPermeabilitySampler,
     ScrambledSobolGaussianPermeabilitySampler,
     UniformCoordinatePermeabilitySampler,
 )
@@ -471,7 +472,7 @@ def _aggregate_mc_rqmc(rows: list[dict[str, object]]) -> list[dict[str, object]]
         if row["repetition"] == "main":
             continue
         method = str(row["method"])
-        if method not in {"MC", "RQMC"}:
+        if method not in {"MC", "RQMC", "LHS"}:
             continue
         key = (
             int(row["budget"]),
@@ -496,17 +497,21 @@ def _aggregate_mc_rqmc(rows: list[dict[str, object]]) -> list[dict[str, object]]
         mc_rmse = float(np.sqrt(np.mean(np.square(mc))))
         rqmc_rmse = float(np.sqrt(np.mean(np.square(rqmc))))
         gain = math.inf if rqmc_rmse == 0.0 else mc_rmse / rqmc_rmse
-        result.append(
-            {
-                "budget": budget,
-                "target": target,
-                "statistic": statistic,
-                "repetitions": min(len(mc), len(rqmc)),
-                "mc_rmse": mc_rmse,
-                "rqmc_rmse": rqmc_rmse,
-                "gain_G": gain,
-            }
-        )
+        row = {
+            "budget": budget,
+            "target": target,
+            "statistic": statistic,
+            "repetitions": min(len(mc), len(rqmc)),
+            "mc_rmse": mc_rmse,
+            "rqmc_rmse": rqmc_rmse,
+            "gain_G": gain,
+        }
+        lhs = grouped.get((budget, target, statistic, "LHS"), [])
+        if lhs:
+            lhs_rmse = float(np.sqrt(np.mean(np.square(lhs))))
+            row["lhs_rmse"] = lhs_rmse
+            row["gain_G_lhs"] = math.inf if lhs_rmse == 0.0 else mc_rmse / lhs_rmse
+        result.append(row)
     return result
 
 
@@ -814,7 +819,7 @@ def run_rq1(config: RQ1Config) -> dict[str, Path]:
 
     repeated_rows: list[dict[str, object]] = []
     for repetition, seed in enumerate(config.repetition_seeds, start=1):
-        for method in ("MC", "RQMC"):
+        for method in config.comparison_methods:
             if method == "MC":
                 sampler = GaussianCoordinatePermeabilitySampler(
                     field_map=comparison_map,
@@ -823,6 +828,15 @@ def run_rq1(config: RQ1Config) -> dict[str, Path]:
                     seed=seed,
                 )
                 variant_key = reference_variant_key
+            elif method == "LHS":
+                sampler = NestedLatinHypercubeGaussianPermeabilitySampler(
+                    field_map=comparison_map,
+                    n_samples=config.max_comparison_budget,
+                    n_initial=config.comparison_budgets[0],
+                    batch_size=config.batch_size,
+                    seed=seed,
+                )
+                variant_key = rqmc_variant_key.replace("rqmc", "lhs")
             else:
                 sampler = ScrambledSobolGaussianPermeabilitySampler(
                     field_map=comparison_map,
@@ -927,7 +941,18 @@ def run_rq1(config: RQ1Config) -> dict[str, Path]:
         "comparison_budgets": list(config.comparison_budgets),
         "repetition_seeds": list(config.repetition_seeds),
     }
+    if "LHS" in config.comparison_methods:
+        sampling_laws[rqmc_variant_key.replace("rqmc", "lhs")] = {
+            "sampler": "NestedLatinHypercubeGaussianPermeabilitySampler",
+            "coordinate_distribution": "iid_standard_normal_via_inverse_cdf",
+            "uniform_design": "nested LHS by stratum doubling; every comparison budget is an LHS prefix",
+            "coordinate_dimension": int(comparison_map.dimension),
+            "comparison_budgets": list(config.comparison_budgets),
+            "repetition_seeds": list(config.repetition_seeds),
+        }
     metadata_variants = [variant.key for variant in variants] + [rqmc_variant_key]
+    if "LHS" in config.comparison_methods:
+        metadata_variants.append(rqmc_variant_key.replace("rqmc", "lhs"))
 
     project_root = Path(__file__).resolve().parents[3]
     metadata = {
