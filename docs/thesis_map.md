@@ -44,10 +44,12 @@ subsurface-uq-thesis run E4 --help
 | E4 Pixel-wise QRF vs per-pixel empirical quantiles | 9.4–9.6, 11.4 | `python examples/qrf_5080/workflow.py --stage ensemble --n 1200` (conditioned on 4 synthetic boreholes), then `subsurface-uq-thesis run E4 --ensemble run_output/qrf_5080`, optionally with `--reference-field run_output/qrf_5080/ensemble/reference_kriging_mean_T.npy` | ensemble on the compute machine; the QRF step needs no LGCNN |
 | E5 Risk products: exceedance maps, plume length | 8.6–8.7, 11.5 | part of E4 | as E4 |
 
-E2 uses `configs/rq1.thesis.yaml`: the input law of the E4 ensemble (5080 marginal,
-250 m squared-exponential covariance) conditioned on four synthetic boreholes. Its
-receptors and ROI are RUN_1 output cells; check them against the RUN_1 pump
-positions before the production run. `configs/rq1.example.yaml` is a debug example.
+E2 uses `configs/rq1.thesis.yaml`: the synthetic two-pump site of E4 (prescribed
+pumps and pressure through the config's `scenario` block, no prepared RUN inputs),
+the same input law (5080 marginal, 250 m squared-exponential covariance, 70 KL
+modes) and the same four boreholes. Receptors lie 50 m, 150 m and 300 m downstream
+of the second pump and 50 m to the side; the ROI is the E4 window.
+`configs/rq1.example.yaml` is a debug example on RUN_1.
 
 The whole pipeline also runs without weights: `python examples/quickstart/run.py`
 (conditioned sampling, Monte Carlo through an analytic stand-in, plug-in QoIs, maps).

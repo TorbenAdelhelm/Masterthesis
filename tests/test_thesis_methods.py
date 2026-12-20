@@ -185,4 +185,46 @@ def test_e2_thesis_config_matches_the_e4_input_law():
     assert config.covariance_model == "gaussian"
     assert config.mean_log10_k == pytest.approx(-9.634508325645072)
     assert config.std_log10_k == pytest.approx(0.5197386150718087)
-    assert len(config.observations) == 4
+    assert config.prepared_pki_dir is None
+    assert config.scenario["shape"] == (576, 544)
+    assert config.scenario["operating_conditions"]["pump_cells_rc"] == [[278, 272], [298, 272]]
+    # Same boreholes as the default E4 ensemble design.
+    import argparse
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples" / "qrf_5080"))
+    try:
+        import workflow
+
+        design = workflow.borehole_design(argparse.Namespace(
+            scales=[250.0, 250.0], boreholes=4, borehole_seed=1, borehole_region=[188, 388, 172, 372],
+            borehole_spacing=150.0))
+    finally:
+        sys.path.pop(0)
+        for name in ("workflow", "domain_study", "run"):
+            sys.modules.pop(name, None)
+    assert [list(o[:2]) for o in config.observations] == design["cells_rc"]
+    np.testing.assert_allclose(np.log10([o[2] for o in config.observations]), design["log10k"], rtol=1e-12)
+
+
+def test_rq1_builds_a_prescribed_scenario_without_prepared_inputs(monkeypatch):
+    from pathlib import Path
+
+    import subsurface_uq.rq1.workflow as rq1_workflow
+    from subsurface_uq.rq1.config import load_rq1_config
+
+    config = load_rq1_config(Path(__file__).resolve().parents[1] / "configs" / "rq1.thesis.yaml")
+    calls = {}
+
+    def fake_fixed(conditions, shape, spacing, device):
+        calls["fixed"] = (conditions["pump_cells_rc"], shape, spacing)
+        return "fixed"
+
+    monkeypatch.setattr(rq1_workflow, "prescribed_fixed_fields", fake_fixed)
+    monkeypatch.setattr(rq1_workflow, "load_standard_release25_model", lambda folder, repo, role, device: role)
+    monkeypatch.setattr(rq1_workflow, "Release25RuntimeAdapter", lambda *a, **k: ("adapter", a, k))
+    adapter, fixed, shape = rq1_workflow._build_release25(config)
+    assert shape == (576, 544) and fixed == "fixed"
+    assert adapter[1][:2] == ("cnn1", "cnn2")
+    assert calls["fixed"] == ([[278, 272], [298, 272]], (576, 544), 5.0)
+    assert "scenario" in config.to_dict()

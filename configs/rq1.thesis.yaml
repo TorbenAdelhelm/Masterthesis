@@ -1,16 +1,19 @@
 # Thesis configuration for experiment E2 (Sections 8.3-8.5, 11.2): MC vs LHS vs RQMC
 # and the PCE/Sobol follow-up on borehole-conditioned permeability fields.
 #
-# Input law: the same as the E4 ensemble (examples/qrf_5080/workflow.py), so that
-# E2 and E4 study one input distribution:
+# E2 and E4 study the same synthetic site and input law:
+#   * scenario: the two-pump layout of examples/qrf_5080/workflow.py on the central
+#     576 x 544 grid (5 m), pumps 100 m apart along the flow, pressure gradient of
+#     the 5080 synthetic data set. No prepared RUN inputs are needed.
 #   * log10 K Gaussian with the 5080 marginal fitted to the 82 RUN_1 patches of the
 #     paired pilot (mu = -9.6345, sd = 0.5197; examples/pflotran_5080/domain_study.py),
-#   * squared-exponential ("gaussian") covariance with 250 m correlation length,
-#     isotropic (decision of 2026-12-17 to keep 250 m),
-#   * conditioned on four synthetic boreholes. Their values are a fixed draw
-#     (seed 1) from the same marginal; their cells lie in the QoI region.
-# Receptors and the ROI are output-grid cells of RUN_1. Check them against the RUN_1
-# pump positions before the production run; the sampler, budgets and seeds are final.
+#     squared-exponential covariance with 250 m correlation length, isotropic.
+#     KL with 95 % retained variance gives 70 modes on this grid.
+#   * conditioned on the four synthetic boreholes of the E4 default design
+#     (workflow.py --boreholes 4 --borehole-seed 1): same cells, same values.
+# QoIs (output grid = input grid minus 166 cells on each side; second pump at
+# output cell (132, 106)): receptors 50 m, 150 m and 300 m downstream of the second
+# pump and one 50 m to the side at 150 m; mean warming over the 80 x 64 E4 window.
 
 experiment:
   id: rq1_thesis_e2
@@ -20,8 +23,7 @@ release25:
   repo: external/release25-repo/Heat-Plume-Prediction
   cnn1_dir: models/LGCNN_step1_randomK
   cnn2_dir: models/LGCNN_step3_randomK
-  prepared_pki_dir: data/prepared_pki
-  fixed_run_id: RUN_1
+  fixed_run_id: TWO_PUMP
   device: cpu
   cell_size_m: 5.0
   background_temperature: 10.6
@@ -41,13 +43,14 @@ sampling:
   input_preview_count: 3
 
 qoi:
-  # Temperature-output grid cells; no automatic receptor selection is used.
+  # Temperature-output grid cells.
   receptors:
-    - [500, 500]
-    - [1000, 1000]
-  # Optional half-open [row_start, row_stop, col_start, col_stop] temperature-grid ROI.
-  # Set to null to disable the scalar mean-anomaly QoI.
-  mean_anomaly_roi: [400, 1200, 400, 1200]
+    - [142, 106]
+    - [162, 106]
+    - [192, 106]
+    - [162, 116]
+  # Half-open [row_start, row_stop, col_start, col_stop] on the output grid: the E4 window.
+  mean_anomaly_roi: [104, 184, 74, 138]
 
 grf:
   input_model: null
@@ -60,12 +63,12 @@ grf:
   # KL truncation by retained variance; the PCE in E2 works on these coordinates.
   n_modes: null
   energy_threshold: 0.95
-  # [row, col, K in m^2] on the permeability grid.
+  # [row, col, K in m^2] on the input grid (E4 default boreholes).
   observations:
-    - [600, 600, 3.50836786e-10]
-    - [700, 900, 6.20180848e-10]
-    - [950, 700, 3.44534394e-10]
-    - [1100, 1050, 4.87742432e-11]
+    - [282, 274, 1.454022311260347e-09]
+    - [339, 362, 1.514442676576204e-10]
+    - [194, 200, 6.910044276146892e-11]
+    - [237, 234, 4.1318868416223637e-10]
   observation_std_log10_k: 0.0
   conditioning_tolerance_log10: null
 
@@ -80,3 +83,11 @@ storage:
   # Exact empirical field quantiles use a temporary disk-backed temperature
   # ensemble. It is removed after derived fields are written unless retained.
   retain_scratch: false
+
+scenario:
+  shape: [576, 544]
+  operating_conditions:
+    source: "5080 synthetic RUN_4 pressure (head gradient -0.003 along rows), central 576x544 parent, two pumps 100 m apart along the flow"
+    pressure_at_00_pa: 764375.105
+    gradient_rc_pa_per_m: [-29.412, 0.0]
+    pump_cells_rc: [[278, 272], [298, 272]]

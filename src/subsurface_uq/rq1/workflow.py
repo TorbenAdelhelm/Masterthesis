@@ -26,7 +26,12 @@ from ..sampling import (
 )
 from ..surrogates import Release25Surrogate
 from ..surrogates.bounded_streamlines import configure_release25_streamlines
-from ..surrogates.release25_runtime import Release25Runtime
+from ..surrogates.frozen_temperature import prescribed_fixed_fields
+from ..surrogates.release25_runtime import (
+    Release25Runtime,
+    Release25RuntimeAdapter,
+    load_standard_release25_model,
+)
 from ..visualization import plot_permeability_diagnostics
 from ..visualization.rq1 import (
     plot_mc_rqmc_comparison,
@@ -656,35 +661,51 @@ def _run_main_variant(
     }
 
 
+def _build_release25(config: RQ1Config):
+    """Adapter, fixed inputs and grid shape: prepared RUN inputs or a prescribed scenario."""
+    if config.scenario is None:
+        runtime = Release25Runtime.from_paths(
+            release25_repo=config.release25_repo,
+            cnn1_dir=config.cnn1_dir,
+            cnn2_dir=config.cnn2_dir,
+            prepared_pki_dir=config.prepared_pki_dir,
+            run_id=config.fixed_run_id,
+            device=config.device,
+            random_k=config.random_k,
+            streamline_method=config.streamline_method,
+        )
+        return runtime.adapter, runtime.scenario.fixed, tuple(int(v) for v in runtime.scenario.shape)
+    shape = tuple(int(v) for v in config.scenario["shape"])
+    fixed = prescribed_fixed_fields(config.scenario["operating_conditions"], shape, config.cell_size_m, config.device)
+    cnn1, cnn2 = (
+        load_standard_release25_model(directory, config.release25_repo, role=role, device=config.device)
+        for role, directory in (("cnn1", config.cnn1_dir), ("cnn2", config.cnn2_dir))
+    )
+    adapter = Release25RuntimeAdapter(
+        cnn1, cnn2, config.release25_repo, random_k=config.random_k, streamline_method=config.streamline_method
+    )
+    return adapter, fixed, shape
+
+
 def run_rq1(config: RQ1Config) -> dict[str, Path]:
     output_root = config.output_root
     output_root.mkdir(parents=True, exist_ok=True)
     write_yaml(output_root / "config.yaml", config.to_dict())
 
-    runtime = Release25Runtime.from_paths(
-        release25_repo=config.release25_repo,
-        cnn1_dir=config.cnn1_dir,
-        cnn2_dir=config.cnn2_dir,
-        prepared_pki_dir=config.prepared_pki_dir,
-        run_id=config.fixed_run_id,
-        device=config.device,
-        random_k=config.random_k,
-        streamline_method=config.streamline_method,
-    )
+    adapter, fixed_inputs, shape = _build_release25(config)
     configure_release25_streamlines(
-        runtime.adapter,
+        adapter,
         mode=config.streamline_mode,
         max_nfev=config.streamline_max_nfev,
         diagnostics=config.streamline_diagnostics,
         slow_streamline_seconds=config.streamline_slow_seconds,
     )
     surrogate = Release25Surrogate(
-        adapter=runtime.adapter,
-        fixed_inputs=runtime.scenario.fixed,
+        adapter=adapter,
+        fixed_inputs=fixed_inputs,
         device=config.device,
     )
 
-    shape = tuple(int(v) for v in runtime.scenario.shape)
     prior, conditional, loaded_input_model = _build_grf_maps(config, shape)
     training_k_range = (
         None
@@ -1030,8 +1051,8 @@ def run_rq1(config: RQ1Config) -> dict[str, Path]:
         "provenance": {
             "masterthesis_git_sha": git_head(project_root),
             "release25_git_sha": git_head(config.release25_repo),
-            "cnn1_checkpoint_sha256": sha256_file(runtime.adapter.cnn1.checkpoint),
-            "cnn3_checkpoint_sha256": sha256_file(runtime.adapter.cnn2.checkpoint),
+            "cnn1_checkpoint_sha256": sha256_file(adapter.cnn1.checkpoint),
+            "cnn3_checkpoint_sha256": sha256_file(adapter.cnn2.checkpoint),
             "reference_published_model_doi": "10.18419/DARUS-5080",
             "reference_dataset": "dataset_giant_100hp_varyK",
         },
