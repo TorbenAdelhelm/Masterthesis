@@ -16,6 +16,7 @@ subsurface-uq-thesis run E4 --help
 | --- | --- | --- |
 | 5.1–5.2 | Gaussian random fields, covariance kernels | `sampling/kl.py`, `sampling/separable_gaussian.py`, `sampling/gstools_reference.py` |
 | 5.3–5.4 | Kriging and conditional simulation | `sampling/kriging.py`, `sampling/exact_kriging.py`, `sampling/reference_conditioning.py` |
+| 5.4 | Conditioning by kriging the residual (E4 ensemble, quickstart) | `sampling/conditional_gaussian.py` |
 | 5.4 | Copula variants | `sampling/patch_copula.py` |
 | 5.5 | Karhunen–Loève expansion | `sampling/kl.py`, `sampling/bounded_kl.py` |
 | 7 | Frozen LGCNN 5080/5082 | `surrogates/frozen_temperature.py`, `surrogates/release25*.py` |
@@ -38,10 +39,18 @@ subsurface-uq-thesis run E4 --help
 | Experiment | Chapters | Command | Runs where |
 | --- | --- | --- | --- |
 | E1 Baseline: released data set fields as realizations | 10.5, 11.2 | `subsurface-uq-release25` | compute machine |
-| E2 MC vs LHS vs RQMC, PCE, Sobol | 8.3–8.5, 11.2 | `subsurface-uq-release25-rq1 --config configs/rq1.example.yaml`, `subsurface-uq-release25-gaussian-pce`, then `subsurface-uq-thesis run E2 <pce.npz>` | compute machine; the Sobol step runs anywhere |
+| E2 MC vs LHS vs RQMC, PCE, Sobol | 8.3–8.5, 11.2 | `subsurface-uq-release25-rq1 --config configs/rq1.thesis.yaml`, `subsurface-uq-release25-gaussian-pce`, then `subsurface-uq-thesis run E2 <pce.npz>` | compute machine; the Sobol step runs anywhere |
 | E3 LGCNN vs PFLOTRAN | 11.3 | `python examples/qrf_5080/pflotran_check.py run/report/pairs` | compute machine with PFLOTRAN |
-| E4 Pixel-wise QRF vs per-pixel empirical quantiles | 9.4–9.6, 11.4 | `python examples/qrf_5080/workflow.py --stage ensemble --n 1200`, then `subsurface-uq-thesis run E4 --ensemble run_output/qrf_5080` | ensemble on the compute machine; the QRF step needs no LGCNN |
+| E4 Pixel-wise QRF vs per-pixel empirical quantiles | 9.4–9.6, 11.4 | `python examples/qrf_5080/workflow.py --stage ensemble --n 1200` (conditioned on 4 synthetic boreholes), then `subsurface-uq-thesis run E4 --ensemble run_output/qrf_5080`, optionally with `--reference-field run_output/qrf_5080/ensemble/reference_kriging_mean_T.npy` | ensemble on the compute machine; the QRF step needs no LGCNN |
 | E5 Risk products: exceedance maps, plume length | 8.6–8.7, 11.5 | part of E4 | as E4 |
+
+E2 uses `configs/rq1.thesis.yaml`: the input law of the E4 ensemble (5080 marginal,
+250 m squared-exponential covariance) conditioned on four synthetic boreholes. Its
+receptors and ROI are RUN_1 output cells; check them against the RUN_1 pump
+positions before the production run. `configs/rq1.example.yaml` is a debug example.
+
+The whole pipeline also runs without weights: `python examples/quickstart/run.py`
+(conditioned sampling, Monte Carlo through an analytic stand-in, plug-in QoIs, maps).
 
 ### E4 in detail
 

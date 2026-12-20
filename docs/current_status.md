@@ -1,5 +1,20 @@
 # Current research status
 
+## Thesis pipeline (December 2026)
+
+The thesis layer maps experiments E1–E5 to commands; see the [thesis map](thesis_map.md).
+
+- E4/E5 (pixel-wise QRF on ΔT, exceedance maps, plume length): the input ensemble of
+  `examples/qrf_5080/workflow.py` is conditioned on four synthetic boreholes by
+  kriging the residual. The 1 200-run production ensemble is still to be computed.
+- E2 (MC vs LHS vs RQMC, PCE, Sobol): `configs/rq1.thesis.yaml` uses the same input
+  law as E4. Receptors and ROI still need to be checked against the RUN_1 pumps.
+- E3 (5080 vs PFLOTRAN): 13 existing pairs checked. 5080 fails at 25 m correlation
+  length and is usable for scalar QoIs at 150 m; the 250 m check runs are pending.
+- Model uncertainty of the LGCNN itself is outside the current scope. The pipeline
+  models the distribution of LGCNN outputs for a given input distribution.
+- `examples/quickstart/run.py` runs the whole pipeline without model weights.
+
 ## PFLOTRAN and pump interference
 
 The [runner](../examples/pflotran_5080/README.md) generates two- or three-pump
