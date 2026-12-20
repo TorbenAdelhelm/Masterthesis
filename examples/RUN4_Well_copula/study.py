@@ -14,7 +14,7 @@ out = run / 'RUN4_Well_copula'
 root = run.parent
 sys.path.insert(0, str(root / "src"))
 from subsurface_uq.sampling.well_copula import well_marginal, condition_grid
-from subsurface_uq.experiments.compare_checkpoints import CONFIGS, RELEASES, crop_origin
+from subsurface_uq.experiments.legacy.compare_checkpoints import CONFIGS, RELEASES, crop_origin
 from subsurface_uq.io import sha256_file
 from subsurface_uq.surrogates.frozen_temperature import load_frozen_temperature_model
 

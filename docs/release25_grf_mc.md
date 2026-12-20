@@ -15,7 +15,7 @@ have been compared with that regime.
 The following parameter values are illustrative only:
 
 ```bash
-python -m subsurface_uq.experiments.release25_grf_mc \
+python -m subsurface_uq.experiments.legacy.release25_grf_mc \
   --release25-repo external/release25-repo/Heat-Plume-Prediction \
   --cnn1-dir models/LGCNN_step1_randomK \
   --cnn2-dir models/LGCNN_step3_randomK \
@@ -36,7 +36,7 @@ python -m subsurface_uq.experiments.release25_grf_mc \
   --permeability-preview-count 3
 ```
 
-The installed alias is `subsurface-uq-release25-grf`.
+The installed alias is `python -m subsurface_uq.experiments.legacy.release25_grf_mc`.
 
 The factorized KL path accepts `--covariance-model matern32` (default) or
 `--covariance-model exponential`. The latter is the rougher separable
@@ -55,7 +55,7 @@ physical permeability values in `m^2`. Repeat `--observation ROW COL K_M2` for
 multiple boreholes:
 
 ```bash
-python -m subsurface_uq.experiments.release25_grf_mc \
+python -m subsurface_uq.experiments.legacy.release25_grf_mc \
   --release25-repo external/release25-repo/Heat-Plume-Prediction \
   --cnn1-dir models/LGCNN_step1_randomK \
   --cnn2-dir models/LGCNN_step3_randomK \

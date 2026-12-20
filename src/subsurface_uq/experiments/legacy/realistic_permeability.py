@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from ..sampling import (
+from ...sampling import (
     ConditionalKLLogGaussianPermeabilityMap,
     ContinuousPointConditionalKLLogGaussianPermeabilityMap,
     GEOREFERENCE_SWEEP_REPRESENTATIONS,
@@ -48,8 +48,8 @@ from ..sampling import (
     sample_borehole_observations,
     select_new_lgcnn_domain,
 )
-from ..validation.measurements import spatial_block_cross_validate_measurements
-from ..visualization.realistic_permeability import (
+from ...validation.measurements import spatial_block_cross_validate_measurements
+from ...visualization.realistic_permeability import (
     plot_georeference_alignment,
     plot_generated_measurement_overlay,
     plot_generated_permeability_comparison,

@@ -101,7 +101,7 @@ def test_permeability_plot_helper_creates_summary_previews_and_accepts_observati
 
 def test_release25_grf_help_exposes_permeability_plot_options():
     completed = subprocess.run(
-        [sys.executable, "-m", "subsurface_uq.experiments.release25_grf_mc", "--help"],
+        [sys.executable, "-m", "subsurface_uq.experiments.legacy.release25_grf_mc", "--help"],
         check=False,
         capture_output=True,
         text=True,

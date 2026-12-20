@@ -28,13 +28,13 @@ def main():
         subprocess.run([sys.executable, "-X", "utf8", *cmd], check=True, cwd=ROOT, env=env)
 
     if args.dataset:
-        run("-m", "subsurface_uq.experiments.paired_5080",
+        run("-m", "subsurface_uq.experiments.legacy.paired_5080",
             "--dataset", args.dataset.resolve(), "--out", pairs)
     elif not (pairs / "pairs.json").is_file():
         parser.error(f"No pairs.json in {pairs}. Use --dataset for the first run.")
-    run("-m", "subsurface_uq.experiments.paired_pce_5080", "--pairs", pairs, "--out", results,
+    run("-m", "subsurface_uq.experiments.legacy.paired_pce_5080", "--pairs", pairs, "--out", results,
         "--budget", str(args.budget), "--dimension", str(args.dimension))
-    run("-m", "subsurface_uq.experiments.paired_pce_audit", "--pairs", pairs, "--results", results)
+    run("-m", "subsurface_uq.experiments.legacy.paired_pce_audit", "--pairs", pairs, "--results", results)
     run(Path(__file__).with_name("report.py").resolve(), "--folder", out)
 
 

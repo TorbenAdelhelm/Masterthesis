@@ -1,7 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Iterator
 
 import numpy as np
 
@@ -80,9 +80,7 @@ class RadialExponentialPermeabilitySampler:
             self.observation_indices = None
             self.observation_k = None
         elif self.observation_indices is None or self.observation_k is None:
-            raise ValueError(
-                "observation_indices and observation_k must either both be supplied or both omitted"
-            )
+            raise ValueError("observation_indices and observation_k must either both be supplied or both omitted")
         else:
             raw = np.asarray(self.observation_indices)
             if raw.ndim != 2 or raw.shape[1] != 2 or raw.shape[0] == 0:
@@ -127,13 +125,9 @@ class RadialExponentialPermeabilitySampler:
             "sample_count": self.n_samples,
             "seed": self.seed,
             "conditioning": (
-                "none"
-                if self.observation_indices is None
-                else "exact_simple_kriging_conditioned_random_field"
+                "none" if self.observation_indices is None else "exact_simple_kriging_conditioned_random_field"
             ),
-            "n_observations": (
-                0 if self.observation_indices is None else int(self.observation_indices.shape[0])
-            ),
+            "n_observations": (0 if self.observation_indices is None else int(self.observation_indices.shape[0])),
             "coordinate_note": (
                 "GSTools random-field generation is used for scalable MC. This sampler "
                 "does not expose explicit finite Gaussian coordinates for RQMC/PCE."
@@ -191,9 +185,7 @@ class RadialExponentialPermeabilitySampler:
         field_xy = np.asarray(field_xy, dtype=np.float64)
         expected = (x.size, y.size)
         if field_xy.shape != expected:
-            raise RuntimeError(
-                f"GSTools returned field shape {field_xy.shape}, expected {expected}"
-            )
+            raise RuntimeError(f"GSTools returned field shape {field_xy.shape}, expected {expected}")
         return field_xy.T
 
     def __iter__(self) -> Iterator[Array]:

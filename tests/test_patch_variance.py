@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from subsurface_uq.experiments import patch_variance as experiment
+from subsurface_uq.experiments.legacy import patch_variance as experiment
 from subsurface_uq.sampling.controlled_fields import KnownMeanConditioner
 from subsurface_uq.surrogates.release25 import Release25Surrogate
 from test_localized_scan import setup_case

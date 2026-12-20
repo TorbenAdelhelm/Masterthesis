@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 import yaml
 
-from subsurface_uq.experiments.reference_scenarios import run_matrix
+from subsurface_uq.experiments.legacy.reference_scenarios import run_matrix
 from subsurface_uq.rq1.config import load_rq1_config
 from subsurface_uq.sampling.input_model import load_conditional_kl_input_model
 

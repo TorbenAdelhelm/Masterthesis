@@ -144,7 +144,7 @@ requested feasible prefix, with no sampling until a favorable field occurs.
 From the repository root in an environment with the project installed:
 
 ```bash
-python -m subsurface_uq.experiments.covariance_reconstruction \
+python -m subsurface_uq.experiments.legacy.covariance_reconstruction \
   --config configs/covariance_reconstruction.study.yaml \
   --output run_output/covariance_reconstruction_20261025
 ```

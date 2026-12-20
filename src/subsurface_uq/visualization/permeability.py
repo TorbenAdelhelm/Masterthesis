@@ -142,7 +142,8 @@ def plot_permeability_diagnostics(
 
     root = Path(directory).expanduser().resolve()
     root.mkdir(parents=True, exist_ok=True)
-    shape = tuple(int(value) for value in diagnostics.mean_log10_k.shape)
+    h, w = diagnostics.mean_log10_k.shape
+    shape = (int(h), int(w))
     observations = _validate_observation_indices(observation_indices, shape=shape)
 
     saved: dict[str, Path] = {}
@@ -162,8 +163,8 @@ def plot_permeability_diagnostics(
     )
 
     if diagnostics.preview_log10_k:
-        preview_min = min(float(np.min(field)) for field in diagnostics.preview_log10_k)
-        preview_max = max(float(np.max(field)) for field in diagnostics.preview_log10_k)
+        preview_min: float | None = min(float(np.min(field)) for field in diagnostics.preview_log10_k)
+        preview_max: float | None = max(float(np.max(field)) for field in diagnostics.preview_log10_k)
         if preview_min == preview_max:
             preview_min = None
             preview_max = None

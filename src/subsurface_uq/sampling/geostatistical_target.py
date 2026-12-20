@@ -4,12 +4,14 @@ The target is expressed in hydraulic conductivity ``K_h [m/s]`` while the
 LGCNN consumes intrinsic permeability ``k [m²]``. Validation is descriptive:
 realizations are never clipped, rejected, or resampled to satisfy the target.
 """
+
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from typing import Any
 
 import numpy as np
-from scipy.stats import cramervonmises, kurtosis, kstest, norm, skew, wasserstein_distance
+from scipy.stats import cramervonmises, kstest, kurtosis, norm, skew, wasserstein_distance
 
 Array = np.ndarray
 
@@ -42,7 +44,7 @@ class Base10LognormalTarget:
         object.__setattr__(self, "interval_m_s", (lo, hi))
 
     @classmethod
-    def from_mapping(cls, payload: dict[str, object] | None) -> "Base10LognormalTarget":
+    def from_mapping(cls, payload: dict[str, Any] | None) -> Base10LognormalTarget:
         """Build a target while making std-vs-variance semantics explicit.
 
         A caller may provide exactly one of ``log10_std`` and ``log10_variance``.
@@ -57,8 +59,12 @@ class Base10LognormalTarget:
         if not isinstance(payload, dict):
             raise ValueError("distribution_target must be a mapping")
         allowed = {
-            "distribution", "log10_mean", "log10_std", "log10_variance",
-            "interval_m_s", "minimum_interval_fraction",
+            "distribution",
+            "log10_mean",
+            "log10_std",
+            "log10_variance",
+            "interval_m_s",
+            "minimum_interval_fraction",
         }
         if not set(payload) <= allowed:
             raise ValueError("unknown distribution_target keys")
@@ -98,7 +104,7 @@ class Base10LognormalTarget:
         return float(norm.cdf(z_hi) - norm.cdf(z_lo))
 
     @property
-    def metadata(self) -> dict[str, object]:
+    def metadata(self) -> dict[str, Any]:
         return {
             **asdict(self),
             "distribution": "base10_lognormal_hydraulic_conductivity",
@@ -142,7 +148,7 @@ def _finite_or_none(value: float) -> float | None:
     return value if np.isfinite(value) else None
 
 
-def _normality_metrics(logs: Array, target: Base10LognormalTarget) -> dict[str, object]:
+def _normality_metrics(logs: Array, target: Base10LognormalTarget) -> dict[str, Any]:
     sampled = _bounded_logs(logs)
     standardized = (sampled - target.log10_mean) / target.log10_std
     cvm = cramervonmises(standardized, "norm")
@@ -183,7 +189,7 @@ def _validated_tolerances(tolerances):
     return limits
 
 
-def _heuristic_assessment(metrics: dict[str, object], tolerances: dict[str, float] | None) -> dict[str, object]:
+def _heuristic_assessment(metrics: dict[str, Any], tolerances: dict[str, float] | None) -> dict[str, Any]:
     if metrics["target"] is None:
         return {"status": "not_assessed", "interpretation": "No global distribution target was configured."}
     if tolerances is None:
@@ -192,8 +198,10 @@ def _heuristic_assessment(metrics: dict[str, object], tolerances: dict[str, floa
             "interpretation": "No acceptance thresholds were supplied; diagnostics do not filter samples.",
         }
     limits = _validated_tolerances(tolerances)
+
     def check(key, observed):
         return None if limits[key] is None else bool(abs(observed) <= limits[key])
+
     checks = {
         "interval_fraction": bool(metrics["fraction_inside_interval"] >= metrics["minimum_interval_fraction"]),
         "log10_mean": check("max_abs_log10_mean_error", metrics["log10_mean_error"]),
@@ -213,7 +221,7 @@ def validate_hydraulic_conductivity_marginal(
     target: Base10LognormalTarget | None = None,
     *,
     tolerances: dict[str, float] | None = None,
-) -> dict[str, object]:
+) -> dict[str, Any]:
     """Return descriptive marginal diagnostics for an ensemble or one field.
 
     Pixelwise goodness-of-fit p-values are intentionally not reported because
@@ -233,7 +241,7 @@ def validate_hydraulic_conductivity_marginal(
     observed_mean = float(np.mean(logs))
     observed_std = float(np.std(logs, ddof=1)) if logs.size > 1 else 0.0
     observed_variance = float(np.var(logs, ddof=1)) if logs.size > 1 else 0.0
-    metrics: dict[str, object] = {
+    metrics: dict[str, Any] = {
         "n_values": int(values.size),
         "log10_mean": observed_mean,
         "log10_std": observed_std,
@@ -252,7 +260,11 @@ def validate_hydraulic_conductivity_marginal(
         "lower_tail_fraction": float(np.mean(values < lo)) if target is not None else None,
         "upper_tail_fraction": float(np.mean(values > hi)) if target is not None else None,
         "minimum_interval_fraction": target.minimum_interval_fraction if target is not None else None,
-        "interval_fraction_status": ("pass" if fraction >= target.minimum_interval_fraction else "warn") if target is not None else "not_assessed",
+        "interval_fraction_status": (
+            "not_assessed"
+            if target is None or fraction is None
+            else ("pass" if fraction >= target.minimum_interval_fraction else "warn")
+        ),
         "normality_deviation": _normality_metrics(logs, target) if target is not None else None,
         "iid_caveat": (
             "Pixels are spatially correlated; goodness-of-fit statistics are descriptive and "
@@ -298,7 +310,7 @@ class HydraulicConductivityValidationAccumulator:
         self._lower = 0
         self._upper = 0
         self._sample_logs = np.empty(0, dtype=np.float64)
-        self._per_field: list[dict[str, object]] = []
+        self._per_field: list[dict[str, Any]] = []
 
     def _update_log_sample(self, logs: Array) -> None:
         """Merge uniform pixel samples, preserving population rather than batch weights.
@@ -341,11 +353,11 @@ class HydraulicConductivityValidationAccumulator:
             self._inside += int(np.count_nonzero((values >= lo) & (values <= hi)))
             self._lower += int(np.count_nonzero(values < lo))
             self._upper += int(np.count_nonzero(values > hi))
-        self._per_field.append(validate_hydraulic_conductivity_marginal(
-            values, self.target, tolerances=self.tolerances
-        ))
+        self._per_field.append(
+            validate_hydraulic_conductivity_marginal(values, self.target, tolerances=self.tolerances)
+        )
 
-    def finalize(self) -> dict[str, object]:
+    def finalize(self) -> dict[str, Any]:
         if self._n == 0:
             raise ValueError("no hydraulic-conductivity fields were accumulated")
         mean = self._sum / self._n
@@ -357,28 +369,36 @@ class HydraulicConductivityValidationAccumulator:
             sampled_values, self.target, tolerances=self.tolerances
         )
         pooled = dict(sampled_metrics)
-        pooled.update({
-            "n_values": self._n,
-            "log10_mean": float(mean),
-            "log10_std": std,
-            "log10_variance": variance,
-            "log10_mean_error": float(mean - self.target.log10_mean) if self.target is not None else None,
-            "log10_std_error": float(std - self.target.log10_std) if self.target is not None else None,
-            "log10_variance_error": float(variance - self.target.log10_variance) if self.target is not None else None,
-            "fraction_inside_interval": float(self._inside / self._n) if self.target is not None else None,
-            "lower_tail_fraction": float(self._lower / self._n) if self.target is not None else None,
-            "upper_tail_fraction": float(self._upper / self._n) if self.target is not None else None,
-            "quantile_normality_sample_size": int(self._sample_logs.size),
-            "quantile_normality_sampling": {
-                "method": "uniform_pixels_with_replacement" if self._n > self.max_pooled_sample_values else "all_values",
-                "seed": self.sample_seed, "capacity": self.max_pooled_sample_values,
-                "population_size": self._n,
-                "interpretation": "Descriptive pixel pool; no geological scenario probabilities. Moments and interval counts use every pixel.",
-            },
-        })
+        pooled.update(
+            {
+                "n_values": self._n,
+                "log10_mean": float(mean),
+                "log10_std": std,
+                "log10_variance": variance,
+                "log10_mean_error": float(mean - self.target.log10_mean) if self.target is not None else None,
+                "log10_std_error": float(std - self.target.log10_std) if self.target is not None else None,
+                "log10_variance_error": float(variance - self.target.log10_variance)
+                if self.target is not None
+                else None,
+                "fraction_inside_interval": float(self._inside / self._n) if self.target is not None else None,
+                "lower_tail_fraction": float(self._lower / self._n) if self.target is not None else None,
+                "upper_tail_fraction": float(self._upper / self._n) if self.target is not None else None,
+                "quantile_normality_sample_size": int(self._sample_logs.size),
+                "quantile_normality_sampling": {
+                    "method": "uniform_pixels_with_replacement"
+                    if self._n > self.max_pooled_sample_values
+                    else "all_values",
+                    "seed": self.sample_seed,
+                    "capacity": self.max_pooled_sample_values,
+                    "population_size": self._n,
+                    "interpretation": "Descriptive pixel pool; no geological scenario probabilities. Moments and interval counts use every pixel.",
+                },
+            }
+        )
         pooled["interval_fraction_status"] = (
             ("pass" if pooled["fraction_inside_interval"] >= self.target.minimum_interval_fraction else "warn")
-            if self.target is not None else "not_assessed"
+            if self.target is not None
+            else "not_assessed"
         )
         pooled["heuristic_assessment"] = _heuristic_assessment(pooled, self.tolerances)
         return {

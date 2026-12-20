@@ -29,35 +29,22 @@ lint = ["ruff>=0.6", "mypy>=1.10"]
 [project.scripts]
 subsurface-uq-release25 = "subsurface_uq.experiments.release25_empirical:main"
 subsurface-uq-release25-gaussian-pce = "subsurface_uq.experiments.release25_gaussian_pce:main"
-subsurface-uq-reference-field-permeability = "subsurface_uq.experiments.reference_field_permeability:main"
-subsurface-uq-reference-field-diagnostics = "subsurface_uq.experiments.reference_field_diagnostics:main"
-subsurface-uq-reference-scenarios = "subsurface_uq.experiments.reference_scenarios:main"
-subsurface-uq-reference-kernel-study = "subsurface_uq.experiments.reference_kernel_study:main"
-subsurface-uq-reference-kl-sensitivity = "subsurface_uq.experiments.reference_kl_sensitivity:main"
 subsurface-uq-reference-conditioning = "subsurface_uq.experiments.reference_conditioning:main"
 subsurface-uq-conditioning-temperature = "subsurface_uq.experiments.conditioning_temperature:main"
-subsurface-uq-measurement-density = "subsurface_uq.experiments.measurement_density:main"
 subsurface-uq-controlled-fields = "subsurface_uq.experiments.controlled_field_benchmark:main"
 subsurface-uq-thesis = "subsurface_uq.thesis.cli:main"
 subsurface-uq-check-device = "subsurface_uq.surrogates.inference_device:main"
 subsurface-uq-structural-profiles = "subsurface_uq.experiments.structural_profiles:main"
-subsurface-uq-density-gallery = "subsurface_uq.experiments.conditional_density_visual:main"
-subsurface-uq-release25-grf = "subsurface_uq.experiments.release25_grf_mc:main"
 subsurface-uq-release25-rq1 = "subsurface_uq.experiments.release25_rq1:main"
-subsurface-uq-realistic-permeability = "subsurface_uq.experiments.realistic_permeability:main"
 subsurface-uq-plot-mc = "subsurface_uq.visualization.cli:main"
 subsurface-uq-plot-pce = "subsurface_uq.visualization.pce_cli:main"
 subsurface-uq-plot-reference-fields = "subsurface_uq.visualization.reference_fields_cli:main"
 subsurface-uq-study-browser = "subsurface_uq.visualization.study_dashboard:main"
 subsurface-uq-study-server = "subsurface_uq.visualization.study_server:main"
 subsurface-uq-conditional-pilot = "subsurface_uq.experiments.goal_oriented_conditioning:main"
-subsurface-uq-patch-variance = "subsurface_uq.experiments.patch_variance:main"
 subsurface-uq-localized-scan = "subsurface_uq.experiments.localized_scan:main"
 subsurface-uq-validate-temperature = "subsurface_uq.validation.cli:main"
 subsurface-uq-ensemble-diagnostics = "subsurface_uq.experiments.ensemble_diagnostics:main"
-subsurface-uq-quantile-forest = "subsurface_uq.experiments.quantile_forest_uq:main"
-subsurface-uq-output-representation = "subsurface_uq.experiments.output_representation:main"
-subsurface-uq-rare-event-importance = "subsurface_uq.experiments.rare_event_importance:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -73,6 +60,8 @@ addopts = "-q"
 # (unused imports and variables, undefined names). The thesis pipeline core, listed
 # in [tool.mypy] files, is held to the stricter rule set in CI:
 #   ruff check --select E,F,W,I,B,UP <core>;  ruff format --check <core>;  mypy
+# In sampling/, statistics/ and visualization/ the formatter keeps code lines within
+# 120 characters; long string literals (HTML report templates) are exempt from E501.
 [tool.ruff]
 line-length = 120
 target-version = "py310"
@@ -91,11 +80,8 @@ files = [
     "src/subsurface_uq/thesis",
     "src/subsurface_uq/propagation",
     "src/subsurface_uq/pce/sobol.py",
-    "src/subsurface_uq/sampling/lhs.py",
-    "src/subsurface_uq/sampling/conditional_gaussian.py",
-    "src/subsurface_uq/statistics/accumulators.py",
-    "src/subsurface_uq/statistics/pixel_qrf.py",
-    "src/subsurface_uq/statistics/plume.py",
-    "src/subsurface_uq/statistics/quantile_forest.py",
+    "src/subsurface_uq/sampling",
+    "src/subsurface_uq/statistics",
+    "src/subsurface_uq/visualization",
     "examples/quickstart",
 ]

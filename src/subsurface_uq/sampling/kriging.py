@@ -92,9 +92,7 @@ class ConditionalKLLogGaussianPermeabilityMap:
         A = self.prior.mode_matrix_at_indices(indices)
         residual = values - self.prior.mean_log10_k
         innovation_covariance = A @ A.T + np.diag(noise**2)
-        innovation_covariance = 0.5 * (
-            innovation_covariance + innovation_covariance.T
-        )
+        innovation_covariance = 0.5 * (innovation_covariance + innovation_covariance.T)
 
         s_values, s_vectors = np.linalg.eigh(innovation_covariance)
         s_scale = max(float(np.max(np.abs(s_values))), 1.0)
@@ -104,10 +102,7 @@ class ConditionalKLLogGaussianPermeabilityMap:
         positive = s_values > s_tol
         if not np.any(positive):
             raise ValueError("conditioning observations contain no variance under the KL prior")
-        inverse = (
-            s_vectors[:, positive]
-            * (1.0 / s_values[positive])[None, :]
-        ) @ s_vectors[:, positive].T
+        inverse = (s_vectors[:, positive] * (1.0 / s_values[positive])[None, :]) @ s_vectors[:, positive].T
 
         # With exact observations, detect values that the truncated prior cannot
         # satisfy rather than silently projecting them to a least-squares target.
@@ -124,9 +119,7 @@ class ConditionalKLLogGaussianPermeabilityMap:
         gain = A.T @ inverse
         posterior_mean = gain @ residual
         posterior_covariance = np.eye(self.prior.dimension) - gain @ A
-        posterior_covariance = 0.5 * (
-            posterior_covariance + posterior_covariance.T
-        )
+        posterior_covariance = 0.5 * (posterior_covariance + posterior_covariance.T)
 
         c_values, c_vectors = np.linalg.eigh(posterior_covariance)
         c_scale = max(float(np.max(np.abs(c_values))), 1.0)
@@ -160,7 +153,7 @@ class ConditionalKLLogGaussianPermeabilityMap:
         observation_k: Array,
         observation_std_log10_k: float | Array = 0.0,
         rank_tolerance: float = 1e-10,
-    ) -> "ConditionalKLLogGaussianPermeabilityMap":
+    ) -> ConditionalKLLogGaussianPermeabilityMap:
         """Construct the conditional map from positive physical permeability data."""
 
         observation_k = np.asarray(observation_k, dtype=np.float64)
@@ -230,15 +223,9 @@ class ConditionalKLLogGaussianPermeabilityMap:
         if single:
             coordinates = coordinates[None, :]
         if coordinates.ndim != 2:
-            raise ValueError(
-                "coordinates must have shape [r] or [B,r], "
-                f"got {coordinates.shape}"
-            )
+            raise ValueError(f"coordinates must have shape [r] or [B,r], got {coordinates.shape}")
         if coordinates.shape[1] != self.dimension:
-            raise ValueError(
-                f"expected posterior stochastic dimension {self.dimension}, "
-                f"got {coordinates.shape[1]}"
-            )
+            raise ValueError(f"expected posterior stochastic dimension {self.dimension}, got {coordinates.shape[1]}")
         if not np.all(np.isfinite(coordinates)):
             raise ValueError("posterior stochastic coordinates must be finite")
         return coordinates, single
@@ -331,17 +318,14 @@ class ContinuousPointConditionalKLLogGaussianPermeabilityMap:
         try:
             chol = np.linalg.cholesky(innovation)
             solved = np.linalg.solve(chol.T, np.linalg.solve(chol, residual))
-        except np.linalg.LinAlgError:
+        except np.linalg.LinAlgError:  # fall back to a pseudo-inverse
             eigvals, eigvecs = np.linalg.eigh(innovation)
             scale = max(float(np.max(np.abs(eigvals))), 1.0)
             tol = self.rank_tolerance * scale
             positive = eigvals > tol
             if not np.any(positive):
-                raise ValueError("conditioning covariance contains no positive variance")
-            inverse = (
-                eigvecs[:, positive]
-                * (1.0 / eigvals[positive])[None, :]
-            ) @ eigvecs[:, positive].T
+                raise ValueError("conditioning covariance contains no positive variance") from None
+            inverse = (eigvecs[:, positive] * (1.0 / eigvals[positive])[None, :]) @ eigvecs[:, positive].T
             solved = inverse @ residual
         posterior_mean = A.T @ solved
 
@@ -399,9 +383,7 @@ class ContinuousPointConditionalKLLogGaussianPermeabilityMap:
             solved = np.linalg.solve(innovation, residual)
         except np.linalg.LinAlgError:
             solved = np.linalg.pinv(innovation, rcond=self.rank_tolerance) @ residual
-        marginal_std = np.sqrt(
-            np.maximum(np.diag(innovation), np.finfo(float).eps)
-        )
+        marginal_std = np.sqrt(np.maximum(np.diag(innovation), np.finfo(float).eps))
         standardized = residual / marginal_std
         mahalanobis_sq = float(residual @ solved)
         z90 = 1.6448536269514722
@@ -409,22 +391,12 @@ class ContinuousPointConditionalKLLogGaussianPermeabilityMap:
             "measurement_count": int(residual.size),
             "rmse_log10": float(np.sqrt(np.mean(residual * residual))),
             "mean_standardized_residual": float(np.mean(standardized)),
-            "std_standardized_residual": (
-                float(np.std(standardized, ddof=1))
-                if standardized.size > 1
-                else 0.0
-            ),
+            "std_standardized_residual": (float(np.std(standardized, ddof=1)) if standardized.size > 1 else 0.0),
             "max_abs_standardized_residual": float(np.max(np.abs(standardized))),
-            "marginal_90pct_coverage": float(
-                np.mean(np.abs(standardized) <= z90)
-            ),
+            "marginal_90pct_coverage": float(np.mean(np.abs(standardized) <= z90)),
             "mahalanobis_squared": mahalanobis_sq,
-            "mahalanobis_squared_per_observation": float(
-                mahalanobis_sq / max(residual.size, 1)
-            ),
-            "posterior_coordinate_mean_norm": float(
-                np.linalg.norm(self._posterior_mean)
-            ),
+            "mahalanobis_squared_per_observation": float(mahalanobis_sq / max(residual.size, 1)),
+            "posterior_coordinate_mean_norm": float(np.linalg.norm(self._posterior_mean)),
             "interpretation": (
                 "These are diagnostics of the real measurements under the "
                 "training-informed unconditioned prior plus observation noise. "
@@ -458,9 +430,7 @@ class ContinuousPointConditionalKLLogGaussianPermeabilityMap:
         if single:
             eta = eta[None, :]
         if eta.ndim != 2 or eta.shape[1] != self.dimension:
-            raise ValueError(
-                f"posterior coordinates must have shape [B,{self.dimension}] or [{self.dimension}]"
-            )
+            raise ValueError(f"posterior coordinates must have shape [B,{self.dimension}] or [{self.dimension}]")
         if not np.all(np.isfinite(eta)):
             raise ValueError("posterior coordinates must be finite")
         return eta, single

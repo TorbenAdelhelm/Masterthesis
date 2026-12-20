@@ -5,12 +5,13 @@ sorted prepared RUN inventory.  This module reproduces that behavior exactly and
 emits explicit provenance rather than assuming that list index ``0`` means
 ``RUN_1``.
 """
+
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
-from typing import Iterable
 
 import yaml
 
@@ -43,7 +44,8 @@ def inventory_from_prepared_inputs(path: str | Path) -> tuple[str, ...]:
     if not directory.is_dir():
         raise NotADirectoryError(directory)
     return normalize_run_inventory(
-        file.stem for file in directory.iterdir()
+        file.stem
+        for file in directory.iterdir()
         if file.is_file() and file.suffix == ".pt" and file.stem.startswith("RUN_")
     )
 
@@ -60,7 +62,8 @@ def inventory_from_raw_dataset(path: str | Path) -> tuple[str, ...]:
     if not root.is_dir():
         raise NotADirectoryError(root)
     return normalize_run_inventory(
-        folder.name for folder in root.iterdir()
+        folder.name
+        for folder in root.iterdir()
         if folder.is_dir() and folder.name.startswith("RUN_") and (folder / "pflotran.h5").is_file()
     )
 

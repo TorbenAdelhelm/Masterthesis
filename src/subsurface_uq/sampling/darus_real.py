@@ -15,10 +15,7 @@ def _require_h5py():
     try:
         import h5py
     except ImportError as exc:
-        raise ImportError(
-            "DaRUS/PFLOTRAN HDF5 loading requires h5py; install "
-            "'subsurface-uq[geostat]'"
-        ) from exc
+        raise ImportError("DaRUS/PFLOTRAN HDF5 loading requires h5py; install 'subsurface-uq[geostat]'") from exc
     return h5py
 
 
@@ -52,9 +49,7 @@ def load_pflotran_permeability_h5(
     if shape is not None:
         expected = int(np.prod(shape, dtype=np.int64))
         if values.size != expected:
-            raise ValueError(
-                f"{source} contains {values.size} permeability values, expected {expected}"
-            )
+            raise ValueError(f"{source} contains {values.size} permeability values, expected {expected}")
         values = values.reshape(tuple(int(v) for v in shape))
     values = np.squeeze(values)
     if values.ndim != 2:
@@ -94,8 +89,12 @@ def load_input_permeability_h5(path: str | Path, *, shape: tuple[int, ...]) -> A
         values = np.asarray(handle["permeability"], dtype=np.float64).reshape(-1)
         ids = np.asarray(handle["Cell Ids"]).reshape(-1)
     count = int(np.prod(shape))
-    if (values.size != count or ids.size != count or not np.issubdtype(ids.dtype, np.integer)
-            or not np.array_equal(np.sort(ids), np.arange(1, count + 1))):
+    if (
+        values.size != count
+        or ids.size != count
+        or not np.issubdtype(ids.dtype, np.integer)
+        or not np.array_equal(np.sort(ids), np.arange(1, count + 1))
+    ):
         raise ValueError("input permeability requires one value for every one-based Cell Id")
     ordered = np.empty(count, dtype=np.float64)
     ordered[ids - 1] = values
@@ -157,7 +156,8 @@ def load_release25_raw_permeability_dataset(
     if not isinstance(settings, dict):
         raise ValueError("settings.yaml must contain a mapping")
     _raw_grid_shape(  # validates the grid settings
-        settings, cell_size_m=cell_size_m)
+        settings, cell_size_m=cell_size_m
+    )
 
     runs: list[tuple[int, str, Path]] = []
     for folder in root.iterdir():
@@ -175,12 +175,10 @@ def load_release25_raw_permeability_dataset(
     if not runs:
         raise ValueError(f"no RUN permeability input/output files found below {root}")
 
-    fields = [load_release25_raw_permeability_run(root, name, cell_size_m=cell_size_m)
-              for _, name, _ in runs]
+    fields = [load_release25_raw_permeability_run(root, name, cell_size_m=cell_size_m) for _, name, _ in runs]
     field_shapes = {field.shape for field in fields}
     if len(field_shapes) != 1:
         raise ValueError(
-            "raw runs have different permeability shapes; calibrate training and scaling "
-            "datasets separately"
+            "raw runs have different permeability shapes; calibrate training and scaling datasets separately"
         )
     return np.stack(fields, axis=0), tuple(name for _, name, _ in runs)

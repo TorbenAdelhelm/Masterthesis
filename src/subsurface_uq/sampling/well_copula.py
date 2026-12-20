@@ -1,4 +1,5 @@
 """Exact well conditioning with an empirical log-permeability marginal."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -29,8 +30,10 @@ def well_marginal(log10_k):
     return EmpiricalNormalScoreTransform(
         probabilities=np.r_[tail, p, 1 - tail],
         log10_quantiles=np.r_[low, q, high],
-        fit_spatial_stride=1, source_value_count=len(y),
-        requested_quantile_count=len(q) + 2, tail_probability=tail,
+        fit_spatial_stride=1,
+        source_value_count=len(y),
+        requested_quantile_count=len(q) + 2,
+        tail_probability=tail,
     )
 
 
@@ -39,8 +42,7 @@ def correlation(a, b, long_m, short_m, short_share):
     if not (0 <= short_share <= 1 and long_m > 0 and short_m > 0):
         raise ValueError("Invalid correlation scales or short-scale share")
     d = cdist(a, b)
-    return ((1 - short_share) * np.exp(-0.5 * (d / long_m)**2)
-            + short_share * np.exp(-0.5 * (d / short_m)**2))
+    return (1 - short_share) * np.exp(-0.5 * (d / long_m) ** 2) + short_share * np.exp(-0.5 * (d / short_m) ** 2)
 
 
 def conditional_scores(train_xy, query_xy, scores, long_m, short_m, short_share):
@@ -65,12 +67,20 @@ def condition_grid(driver, cells_rc, target_scores, spacing_m, long_m, short_m, 
     grid = np.array(driver, dtype=float, copy=True)
     cells = np.asarray(cells_rc)
     targets = np.asarray(target_scores, dtype=float)
-    if (grid.ndim != 2 or not np.isfinite(grid).all() or not spacing_m > 0
-            or cells.ndim != 2 or cells.shape[1] != 2 or not len(cells)
-            or not np.issubdtype(cells.dtype, np.integer)
-            or np.any(cells < 0) or np.any(cells >= grid.shape)
-            or len(np.unique(cells, axis=0)) != len(cells)
-            or targets.shape != (len(cells),) or not np.isfinite(targets).all()):
+    if (
+        grid.ndim != 2
+        or not np.isfinite(grid).all()
+        or not spacing_m > 0
+        or cells.ndim != 2
+        or cells.shape[1] != 2
+        or not len(cells)
+        or not np.issubdtype(cells.dtype, np.integer)
+        or np.any(cells < 0)
+        or np.any(cells >= grid.shape)
+        or len(np.unique(cells, axis=0)) != len(cells)
+        or targets.shape != (len(cells),)
+        or not np.isfinite(targets).all()
+    ):
         raise ValueError("Need a finite grid and one target per distinct in-grid cell")
     xy = cells * float(spacing_m)
     K = correlation(xy, xy, long_m, short_m, short_share)
@@ -79,8 +89,9 @@ def condition_grid(driver, cells_rc, target_scores, spacing_m, long_m, short_m, 
     for length, mass in [(long_m, 1 - short_share), (short_m, short_share)]:
         if not mass:
             continue
-        row, col = [np.exp(-0.5 * ((axis[None, :] - x[:, None]) / length)**2)
-                    for axis, x in zip(axes, xy.T)]
+        row, col = [
+            np.exp(-0.5 * ((axis[None, :] - x[:, None]) / length) ** 2) for axis, x in zip(axes, xy.T, strict=False)
+        ]
         # Evaluate separable basis functions in row blocks to limit memory.
         for begin in range(0, grid.shape[0], 256):
             part = slice(begin, begin + 256)

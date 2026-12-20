@@ -1,7 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass, field
-from typing import Iterator
 
 import numpy as np
 
@@ -72,9 +72,7 @@ class PermeabilityDiagnostics:
             self.training_k_range = (low, high)
 
         if (self.observation_indices is None) != (self.observation_log10_k is None):
-            raise ValueError(
-                "observation_indices and observation_log10_k must be supplied together"
-            )
+            raise ValueError("observation_indices and observation_log10_k must be supplied together")
         if self.observation_indices is not None:
             indices = np.asarray(self.observation_indices)
             values = np.asarray(self.observation_log10_k, dtype=np.float64)
@@ -121,7 +119,7 @@ class PermeabilityDiagnostics:
         self._maximum_k = max(self._maximum_k, float(np.max(batch)))
         log_batch = np.log10(batch.astype(np.float64, copy=False))
 
-        for physical_values, field_values in zip(batch, log_batch):
+        for physical_values, field_values in zip(batch, log_batch, strict=False):
             if self._mean is None:
                 self._mean = np.zeros_like(field_values, dtype=np.float64)
                 self._m2 = np.zeros_like(field_values, dtype=np.float64)
@@ -161,9 +159,7 @@ class PermeabilityDiagnostics:
             raise RuntimeError("permeability diagnostics received no samples")
         denominator = self._count - self.ddof
         if denominator <= 0:
-            raise ValueError(
-                f"cannot compute variance with count={self._count} and ddof={self.ddof}"
-            )
+            raise ValueError(f"cannot compute variance with count={self._count} and ddof={self.ddof}")
         variance = self._m2 / denominator
         variance = np.maximum(variance, 0.0)
 
@@ -178,9 +174,7 @@ class PermeabilityDiagnostics:
         conditioning_rms = None
         if self._conditioning_count:
             conditioning_max = max(self._conditioning_max_by_sample, default=0.0)
-            conditioning_rms = float(
-                np.sqrt(self._conditioning_sumsq / self._conditioning_count)
-            )
+            conditioning_rms = float(np.sqrt(self._conditioning_sumsq / self._conditioning_count))
 
         return PermeabilityDiagnosticsResult(
             count=self._count,
@@ -196,9 +190,7 @@ class PermeabilityDiagnostics:
             outside_training_fraction_by_sample=tuple(self._outside_by_sample),
             conditioning_max_abs_log10_residual=conditioning_max,
             conditioning_rms_log10_residual=conditioning_rms,
-            conditioning_max_abs_log10_residual_by_sample=tuple(
-                self._conditioning_max_by_sample
-            ),
+            conditioning_max_abs_log10_residual_by_sample=tuple(self._conditioning_max_by_sample),
         )
 
 

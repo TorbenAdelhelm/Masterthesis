@@ -104,7 +104,7 @@ def analyze(out, threads=4, cells_per_train=150, n_estimators_cell=300):
             s = score_quantiles(forest, X[te], y[te], levels=LEVELS); taus = s.taus
             q[te] = s.quantiles; mean[te] = forest.predict_mean(X[te])
             qb[te] = np.quantile(y[tr], taus, method="inverted_cdf")[None, :]
-            imp.append(forest._forest.feature_importances_)
+            imp.append(forest.feature_importances_)
         def evaluate(qq):
             lo = np.searchsorted(taus, np.round((1-LEVELS)/2, 12)); hi = np.searchsorted(taus, np.round((1+LEVELS)/2, 12))
             inside = (y[:, None] > qq[:, lo]) & (y[:, None] <= qq[:, hi]); xi = inside.mean(0)
@@ -162,7 +162,7 @@ def analyze(out, threads=4, cells_per_train=150, n_estimators_cell=300):
             frac90=r["frac90"])
         print("cell", k, {a: (round(b, 4) if isinstance(b, float) else "") for a, b in cellres[k].items() if not isinstance(b, list)}, flush=True)
     cellres["skill_pinball"] = 1 - cellres["qrf"]["pinball_mean"]/cellres["position"]["pinball_mean"]
-    cellres["importance"] = dict(zip(cnames, forests["qrf"]._forest.feature_importances_.round(4).tolist()))
+    cellres["importance"] = dict(zip(cnames, forests["qrf"].feature_importances_.round(4).tolist()))
     np.savez_compressed(OUT/"cell_maps.npz", **{f"{i}_{k}": v for i, d in maps.items() for k, v in d.items()})
     json.dump(dict(N=N, n_train_cell=n_train, n_test_cell=len(test), cells_per_train_realization=cells_per_train, scalar=scalar, cell=cellres,
                    scalar_features=xnames, cell_features=cnames), open(OUT/"results.json", "w"), indent=1)

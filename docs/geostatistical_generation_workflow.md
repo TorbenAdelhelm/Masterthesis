@@ -101,7 +101,7 @@ The dimensionless `lambda_x/lambda_y` examples in the slides are illustrative on
 A direct Git Bash example is:
 
 ```bash
-python -m subsurface_uq.experiments.reference_field_permeability \
+python -m subsurface_uq.experiments.legacy.reference_field_permeability \
   --dataset-root "C:/path/to/dataset_100hp_giant_real_fixP0_0025" \
   --reference-run RUN_2 \
   --permeability-convention historical-training \
@@ -117,7 +117,7 @@ python -m subsurface_uq.experiments.reference_field_permeability \
 For a scenario study, edit `configs/reference_scenarios.example.yaml` and run:
 
 ```bash
-python -m subsurface_uq.experiments.reference_scenarios \
+python -m subsurface_uq.experiments.legacy.reference_scenarios \
   --config "configs/reference_scenarios.example.yaml" \
   --output-dir "run_output/reference_scenarios"
 ```

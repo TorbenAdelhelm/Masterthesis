@@ -107,3 +107,16 @@ def test_scores_expose_interval_limits_and_a_proper_loss():
     assert scores.pinball.mean() < score_quantiles(blind, rng.normal(size=(300, 2)), y[900:]).pinball.mean()
     with pytest.raises(ValueError, match="multiples of 0.01"):
         score_quantiles(forest, x[900:], y[900:], levels=np.array([0.0, 0.123, 1.0]))
+
+
+def test_row_exceedance_matches_pooled_exceedance_and_takes_row_thresholds():
+    rng = np.random.default_rng(3)
+    x, y = _heteroscedastic(rng, 400)
+    forest = QuantileRegressionForest(n_estimators=40, random_state=3, chunk_size=7).fit(x, y)
+    query = x[:25]
+    single = forest.predict_pooled_exceedance(query, np.arange(25), 4.0)
+    np.testing.assert_allclose(forest.predict_exceedance(query, 4.0), single, atol=1e-12)
+    limits = np.linspace(0.0, 9.0, 25)
+    expected = [forest.predict_exceedance(query[i : i + 1], limits[i])[0] for i in range(25)]
+    np.testing.assert_allclose(forest.predict_exceedance(query, limits), expected, atol=1e-12)
+    assert np.all((forest.predict_exceedance(query, limits) >= 0) & (forest.predict_exceedance(query, limits) <= 1))

@@ -20,9 +20,9 @@ import time
 import numpy as np
 from threadpoolctl import threadpool_limits
 
-from .ensemble_diagnostics import file_hash, regional_target, write_json
-from ..statistics.quantile_forest import QuantileRegressionForest, accuracy_plot
-from ..visualization.input_influence import matched_previews, patch_features
+from ..ensemble_diagnostics import file_hash, regional_target, write_json
+from ...statistics.quantile_forest import QuantileRegressionForest, accuracy_plot
+from ...visualization.input_influence import matched_previews, patch_features
 
 SOURCES = ['temperature_ensemble.npy', 'log_permeability_previews.npy', 'prediction_records.json']
 

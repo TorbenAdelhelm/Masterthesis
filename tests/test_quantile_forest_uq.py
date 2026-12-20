@@ -7,7 +7,7 @@ import pytest
 
 pytest.importorskip("sklearn")
 
-from subsurface_uq.experiments.quantile_forest_uq import main, run, split_ids
+from subsurface_uq.experiments.legacy.quantile_forest_uq import main, run, split_ids
 
 
 def _digest(path):

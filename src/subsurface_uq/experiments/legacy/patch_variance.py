@@ -14,14 +14,14 @@ import numpy as np
 from scipy.linalg import cho_solve
 from threadpoolctl import threadpool_limits
 
-from . import localized_scan as scan
-from .goal_oriented_conditioning import condition_base, verify_model_context
-from ..sampling.controlled_fields import KnownMeanConditioner, physical_permeability
-from ..sampling.gstools_reference import GSToolsReferenceFFTSampler, GSToolsReferenceSpec
-from ..surrogates.frozen_temperature import load_frozen_temperature_model
-from ..visualization.spatial_explorer import selection_geometry
-from ..visualization.spatial_region import GridGeometry
-from ..visualization.study_dashboard import digest
+from .. import localized_scan as scan
+from ..goal_oriented_conditioning import condition_base, verify_model_context
+from ...sampling.controlled_fields import KnownMeanConditioner, physical_permeability
+from ...sampling.gstools_reference import GSToolsReferenceFFTSampler, GSToolsReferenceSpec
+from ...surrogates.frozen_temperature import load_frozen_temperature_model
+from ...visualization.spatial_explorer import selection_geometry
+from ...visualization.spatial_region import GridGeometry
+from ...visualization.study_dashboard import digest
 
 
 def make_experiment(base, levels=None, patch_ids=None, draws=None, backgrounds=None):
@@ -309,7 +309,7 @@ def main(argv=None):
         match = verify_model_context(manifest["model"], model.metadata)
         if tuple(model.input_shape) != tuple(base["input_shape"]) or model.cell_size_m != base["cell_size_m"]:
             raise ValueError("Frozen model geometry differs from plan")
-        from ..visualization.patch_variance import plot_responses, write_report
+        from ...visualization.patch_variance import plot_responses, write_report
         sources = (Path(__file__), scan.__file__, condition_base.__code__.co_filename,
                    sys.modules[KnownMeanConditioner.__module__].__file__, sys.modules[GSToolsReferenceFFTSampler.__module__].__file__,
                    sys.modules[load_frozen_temperature_model.__module__].__file__,

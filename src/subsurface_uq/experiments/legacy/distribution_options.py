@@ -1,5 +1,5 @@
 """Shared, explicitly opt-in global diagnostic targets for field CLIs."""
-from ..sampling.geostatistical_target import Base10LognormalTarget
+from ...sampling.geostatistical_target import Base10LognormalTarget
 
 
 def add_distribution_target_arguments(parser):

@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Mapping, Sequence
+from typing import Any
 
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+
+from .fan_chart import plot_receptor_fan_chart
 
 Array = np.ndarray
 
@@ -111,11 +114,20 @@ def plot_rq1_qoi_distributions(
         figure.savefig(destination, dpi=180, bbox_inches="tight")
         plt.close(figure)
         saved[key] = destination
+
+    if len(receptor_indices) and receptor_values.shape[0] >= 2:
+        saved["receptor_fan_chart"] = plot_receptor_fan_chart(
+            receptor_values,
+            [f"R{index + 1} {tuple(location)}" for index, location in enumerate(receptor_indices)],
+            root / "receptor_fan_chart.png",
+            ylabel="temperature [°C]",
+            title=f"{title_prefix}: receptor fan chart",
+        )
     return saved
 
 
 def plot_rq1_convergence(
-    rows: Sequence[Mapping[str, object]],
+    rows: Sequence[Mapping[str, Any]],
     directory: str | Path,
 ) -> dict[str, Path]:
     root = Path(directory).expanduser().resolve()
@@ -160,7 +172,7 @@ def plot_rq1_convergence(
 
 
 def plot_mc_rqmc_comparison(
-    rows: Sequence[Mapping[str, object]],
+    rows: Sequence[Mapping[str, Any]],
     directory: str | Path,
 ) -> Path:
     root = Path(directory).expanduser().resolve()

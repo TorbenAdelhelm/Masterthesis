@@ -1,7 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
-from typing import Iterator
 
 import numpy as np
 
@@ -15,9 +15,10 @@ def _require_noise():
         raise ImportError(
             "Historical Perlin permeability generation requires the optional "
             "'perlin' dependency. Install with: "
-            "python -m pip install -e \".[perlin]\""
+            'python -m pip install -e ".[perlin]"'
         ) from exc
     return noise
+
 
 RELEASE25_PERLIN_SHAPE = (2560, 2560)
 RELEASE25_PERLIN_DOMAIN_SIZE_M = (12800.0, 12800.0)
@@ -35,7 +36,7 @@ def historical_perlin_v2_field(
     k_min: float,
     k_max: float,
     frequency: tuple[float, float],
-    offset: tuple[float, float] | list[float] | Array,
+    offset: Sequence[float] | Array,
 ) -> Array:
     """Generate one permeability field with the historical 2-D ``perlin_v2`` formula.
 
@@ -116,7 +117,7 @@ class Release25PerlinPermeabilitySampler:
     k_min: float = RELEASE25_PERLIN_K_MIN
     k_max: float = RELEASE25_PERLIN_K_MAX
     base_start: int = 0
-    base_offset: tuple[float, float, float] | None = None
+    base_offset: tuple[float, ...] | None = None  # three entries after __post_init__
 
     def __post_init__(self) -> None:
         if self.n_samples <= 0:
@@ -166,7 +167,7 @@ class Release25PerlinPermeabilitySampler:
             "shape": [self.shape[0], self.shape[1]],
             "domain_size_m": [self.domain_size_m[0], self.domain_size_m[1]],
             "base_start": self.base_start,
-            "base_offset": list(self.base_offset),
+            "base_offset": list(self._offset()),
             "historical_seed_note": (
                 "DaRUS settings record seed_id=2907, but the historical generator's "
                 "np.random.seed call was commented out. This UQ seed is explicit for reproducibility."
@@ -176,13 +177,14 @@ class Release25PerlinPermeabilitySampler:
     def __len__(self) -> int:
         return self.n_samples
 
+    def _offset(self) -> tuple[float, ...]:
+        assert self.base_offset is not None, "set in __post_init__"
+        return self.base_offset
+
     def _field(self, sample_index: int) -> Array:
         base = self.base_start + sample_index
-        offset = (
-            self.base_offset[0] + base,
-            self.base_offset[1],
-            self.base_offset[2],
-        )
+        base_offset = self._offset()
+        offset = (base_offset[0] + base, base_offset[1], base_offset[2])
         field = historical_perlin_v2_field(
             shape=self.shape,
             domain_size_m=self.domain_size_m,

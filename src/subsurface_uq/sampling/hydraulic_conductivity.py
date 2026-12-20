@@ -6,6 +6,7 @@ hydrogeological prior assumptions are expressed as hydraulic conductivity
 physical-SI conversion uses ``k = K_h * mu / (rho*g)``. These conventions are
 close but not identical and must never be mixed silently.
 """
+
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass

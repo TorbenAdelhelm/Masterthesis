@@ -94,7 +94,7 @@ marginal mean and variance.
 Example:
 
 ```bash
-subsurface-uq-realistic-permeability calibrate \
+python -m subsurface_uq.experiments.legacy.realistic_permeability calibrate \
   --fields data/dataset_100hp_giant_real_fixP0_0025 \
   --cell-size-m 5 \
   --max-lag-cells 96 \
@@ -139,7 +139,7 @@ that missing information.
 Example for the fixed RQ1 run:
 
 ```bash
-python -m subsurface_uq.experiments.realistic_permeability georeference-domain \
+python -m subsurface_uq.experiments.legacy.realistic_permeability georeference-domain \
   --raw-dataset data/dataset_100hp_giant_real_fixP0_0025 \
   --run RUN_1 \
   --reference-grid "data/Messdaten/kf-Werte München/kf-Werte-3D Modell/3D_K_Field_Munich_K_P10_P50_P90.csv" \
@@ -184,7 +184,7 @@ all nine representations and writes one row per
 Example:
 
 ```bash
-python -m subsurface_uq.experiments.realistic_permeability georeference-sweep \
+python -m subsurface_uq.experiments.legacy.realistic_permeability georeference-sweep \
   --raw-dataset data/dataset_100hp_giant_real_fixP0_0025 \
   --runs RUN_1 RUN_2 RUN_3 \
   --reference-grid "data/Messdaten/kf-Werte München/kf-Werte-3D Modell/3D_K_Field_Munich_K_P10_P50_P90.csv" \
@@ -320,7 +320,7 @@ Calibrate these fields for **surrogate-support/fidelity comparison and
 sensitivity alternatives**:
 
 ```bash
-python -m subsurface_uq.experiments.realistic_permeability calibrate \
+python -m subsurface_uq.experiments.legacy.realistic_permeability calibrate \
   --fields data/dataset_100hp_giant_real_fixP0_0025 \
   --runs <TRAIN_RUN_A> <TRAIN_RUN_B> <TRAIN_RUN_C> \
   --cell-size-m 5 \
@@ -402,7 +402,7 @@ scales remain valid for `log10(k)`; only the mean is shifted.
 Example:
 
 ```bash
-python -m subsurface_uq.experiments.realistic_permeability new-domain-generate \
+python -m subsurface_uq.experiments.legacy.realistic_permeability new-domain-generate \
   --measurements "C:/path/to/kf_werte_190201.xlsx" \
   --reference-grid "C:/path/to/3D_K_Field_Munich_K_P10_P50_P90.csv" \
   --training-fields data/dataset_100hp_giant_real_fixP0_0025 \
@@ -581,7 +581,7 @@ geological covariance law.
 Example:
 
 ```bash
-python -m subsurface_uq.experiments.realistic_permeability measurement-evaluate \
+python -m subsurface_uq.experiments.legacy.realistic_permeability measurement-evaluate \
   --measurements "data/Messdaten/kf-Werte München/kf_werte_190201.xlsx" \
   --reference-grid "data/Messdaten/kf-Werte München/kf-Werte-3D Modell/3D_K_Field_Munich_K_P10_P50_P90.csv" \
   --models matern32 exponential radial_exponential \
@@ -618,7 +618,7 @@ After inspecting the spatial-CV results, the selected covariance family can be
 conditioned on all accepted real measurements:
 
 ```bash
-python -m subsurface_uq.experiments.realistic_permeability measurement-condition \
+python -m subsurface_uq.experiments.legacy.realistic_permeability measurement-condition \
   --measurements "data/Messdaten/kf-Werte München/kf_werte_190201.xlsx" \
   --reference-grid "data/Messdaten/kf-Werte München/kf-Werte-3D Modell/3D_K_Field_Munich_K_P10_P50_P90.csv" \
   --calibration run_output/realistic_k/measurements/measurement_calibration.yaml \
@@ -679,7 +679,7 @@ For the large 2560x2560 DaRUS fields, two independent strides are available:
 A practical first run is:
 
 ```bash
-subsurface-uq-realistic-permeability evaluate \
+python -m subsurface_uq.experiments.legacy.realistic_permeability evaluate \
   --fields data/dataset_100hp_giant_real_fixP0_0025 \
   --cell-size-m 5 \
   --truth-index 0 \
@@ -745,7 +745,7 @@ only the synthetic borehole values for conditioning, and produces a conditional
 ensemble:
 
 ```bash
-subsurface-uq-realistic-permeability generate \
+python -m subsurface_uq.experiments.legacy.realistic_permeability generate \
   --fields data/dataset_100hp_giant_real_fixP0_0025 \
   --calibration run_output/realistic_k/calibration.yaml \
   --truth-index 0 \

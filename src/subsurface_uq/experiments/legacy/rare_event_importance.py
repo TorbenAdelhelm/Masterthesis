@@ -16,12 +16,12 @@ import time
 import numpy as np
 from threadpoolctl import threadpool_limits
 
-from .ensemble_diagnostics import file_hash, write_json
-from .goal_oriented_conditioning import condition_base, linear_observation, verify_model_context
-from ..sampling.controlled_fields import KnownMeanConditioner, physical_permeability
-from ..sampling.gstools_reference import GSToolsReferenceSpec, GSToolsReferenceFFTSampler
-from ..statistics.gaussian_output import temperature_qois
-from ..statistics.importance import shift_conditional_field, importance_estimate
+from ..ensemble_diagnostics import file_hash, write_json
+from ..goal_oriented_conditioning import condition_base, linear_observation, verify_model_context
+from ...sampling.controlled_fields import KnownMeanConditioner, physical_permeability
+from ...sampling.gstools_reference import GSToolsReferenceSpec, GSToolsReferenceFFTSampler
+from ...statistics.gaussian_output import temperature_qois
+from ...statistics.importance import shift_conditional_field, importance_estimate
 
 
 def make_plan(study_dir, case, *, region, input_cell, quantity, threshold_C, event_level,
@@ -51,7 +51,7 @@ def execute(plan, study_dir, output_dir, *, model_config, model_asset_root=None,
     if file_hash(study/'manifest.json')!=plan['source_manifest_sha256'] or file_hash(folder/'input_summary.json')!=plan['input_summary_sha256']:raise ValueError('Study or conditional law changed after planning')
     manifest=json.loads((study/'manifest.json').read_text(encoding='utf8'));cfg=manifest['configuration']
     law=json.loads((folder/'input_summary.json').read_text(encoding='utf8'))
-    from ..surrogates.frozen_temperature import load_frozen_temperature_model
+    from ...surrogates.frozen_temperature import load_frozen_temperature_model
     model=load_frozen_temperature_model(model_config,asset_root=model_asset_root,torch_threads=torch_threads,reference_id=plan['reference_id'])
     match=verify_model_context(manifest['model'],model.metadata)
     spec=GSToolsReferenceSpec(**law['covariance'])

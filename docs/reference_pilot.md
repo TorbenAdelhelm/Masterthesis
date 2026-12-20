@@ -88,11 +88,11 @@ python examples/reference_pilot/prepare_data.py \
   --release25-repo "$RELEASE25_ROOT" \
   --output-dir data/reference_pilot
 
-python -m subsurface_uq.experiments.reference_scenarios \
+python -m subsurface_uq.experiments.legacy.reference_scenarios \
   --config configs/reference_scenarios.pilot.yaml \
   --output-dir run_output/reference_pilot/input_scenarios
 
-python -m subsurface_uq.experiments.reference_scenarios \
+python -m subsurface_uq.experiments.legacy.reference_scenarios \
   --config configs/reference_scenarios.pilot_kl.yaml \
   --output-dir run_output/reference_pilot/kl_scenarios
 ```

@@ -16,9 +16,9 @@ import numpy as np
 from scipy.stats import ks_2samp, norm
 from threadpoolctl import threadpool_limits
 
-from .ensemble_diagnostics import file_hash, write_json
-from ..statistics.gaussian_output import fit_gaussian_output, temperature_qois, projection_checks, choose_rank
-from ..statistics.importance import tail_benchmark
+from ..ensemble_diagnostics import file_hash, write_json
+from ...statistics.gaussian_output import fit_gaussian_output, temperature_qois, projection_checks, choose_rank
+from ...statistics.importance import tail_benchmark
 
 
 def binomial_interval(k, n):
@@ -170,7 +170,7 @@ def run(study_dir, case, output_dir, *, region=None, threshold_C=10.9, max_rank=
     with (output/'qoi_metrics.csv').open('w',newline='',encoding='utf8') as stream:
         writer=csv.DictWriter(stream,fieldnames=list(metrics[0]));writer.writeheader();writer.writerows(metrics)
     if stamp != (path.stat().st_size,path.stat().st_mtime_ns):raise RuntimeError('Source changed during analysis')
-    from ..visualization.output_representation import render_report
+    from ...visualization.output_representation import render_report
     render_report(output,result,benchmark)
     write_json(output/'result_files.json',{p.relative_to(output).as_posix():file_hash(p) for p in output.rglob('*') if p.is_file() and p.name!='result_files.json'})
     print(f'Completed: {output}/report.html',flush=True)

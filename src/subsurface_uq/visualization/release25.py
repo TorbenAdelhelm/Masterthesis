@@ -1,19 +1,19 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Mapping
+from typing import Any
 
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.colors import TwoSlopeNorm
 import numpy as np
 import torch
+from matplotlib.colors import TwoSlopeNorm
+from torch import Tensor
 
 from ..spatial import center_crop_2d, extent_km, heat_pump_centers, to_2d_array
-
-Tensor = torch.Tensor
 
 
 def _save_field(
@@ -27,7 +27,7 @@ def _save_field(
 ) -> Path:
     destination.parent.mkdir(parents=True, exist_ok=True)
     fig, ax = plt.subplots(figsize=(8, 7))
-    kwargs: dict[str, object] = {}
+    kwargs: dict[str, Any] = {}
     if diverging_zero and float(np.nanmin(field)) < 0.0 < float(np.nanmax(field)):
         limit = max(abs(float(np.nanmin(field))), abs(float(np.nanmax(field))))
         kwargs["norm"] = TwoSlopeNorm(vmin=-limit, vcenter=0.0, vmax=limit)
@@ -76,10 +76,7 @@ def save_release25_output_plots(
     if not isinstance(streamlines, torch.Tensor):
         streamlines = torch.as_tensor(streamlines)
     if streamlines.ndim != 3 or streamlines.shape[0] != 2:
-        raise ValueError(
-            "streamlines must have shape [2,H,W] with [center, outer], "
-            f"got {tuple(streamlines.shape)}"
-        )
+        raise ValueError(f"streamlines must have shape [2,H,W] with [center, outer], got {tuple(streamlines.shape)}")
 
     center = to_2d_array(streamlines[0], "central streamline field")
     outer = to_2d_array(streamlines[1], "outer streamline field")
@@ -118,9 +115,7 @@ def save_release25_output_plots(
             raise ValueError(f"velocity must have shape [2,H,W], got {tuple(velocity.shape)}")
         vx = to_2d_array(velocity[0], "velocity x")
         vy = to_2d_array(velocity[1], "velocity y")
-        magnitude = np.sqrt(vx.astype(np.float64) ** 2 + vy.astype(np.float64) ** 2).astype(
-            np.float32
-        )
+        magnitude = np.sqrt(vx.astype(np.float64) ** 2 + vy.astype(np.float64) ** 2).astype(np.float32)
         saved["velocity_x"] = _save_field(
             vx,
             root / f"{prefix}_velocity_x.png",

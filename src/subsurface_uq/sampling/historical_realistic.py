@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 import hashlib
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 from scipy.interpolate import RegularGridInterpolator
@@ -19,13 +20,9 @@ HISTORICAL_GENERATOR_COMMIT = "c13ccea3fccd8180ea682ea30d5622fac0c333eb"
 HISTORICAL_PARENT_CRS = "EPSG:5678"
 HISTORICAL_SOURCE_RESOLUTION_M = 20.0
 HISTORICAL_PARENT_SHAPE_YX = (3797, 3583)
-HISTORICAL_PARENT_SHA256 = (
-    "6d50f2c6f9b96e3136fe77ad177ef4f70cc2d4cfc632f33ff655e59bdcc096ee"
-)
+HISTORICAL_PARENT_SHA256 = "6d50f2c6f9b96e3136fe77ad177ef4f70cc2d4cfc632f33ff655e59bdcc096ee"
 HISTORICAL_HYDRAULIC_TO_PERMEABILITY_DIVISOR = 7.5e6
-HISTORICAL_PARENT_HYDRAULIC_CONDUCTIVITY_FILENAME = (
-    "Hydraulic_conductivity_20m_resolution.tif"
-)
+HISTORICAL_PARENT_HYDRAULIC_CONDUCTIVITY_FILENAME = "Hydraulic_conductivity_20m_resolution.tif"
 
 
 @dataclass(frozen=True)
@@ -94,12 +91,7 @@ def historical_extract_source_window(
         metadata,
         window_shape_source_cells=window_shape_source_cells,
     )
-    if (
-        np.any(x_idx < 0)
-        or np.any(y_idx < 0)
-        or np.any(x_idx >= parent.shape[1])
-        or np.any(y_idx >= parent.shape[0])
-    ):
+    if np.any(x_idx < 0) or np.any(y_idx < 0) or np.any(x_idx >= parent.shape[1]) or np.any(y_idx >= parent.shape[0]):
         raise ValueError("historical window extends outside parent map")
     window = parent[y_idx, x_idx]
     if not np.all(np.isfinite(window)) or np.any(window <= 0.0):
@@ -201,7 +193,7 @@ def _sha256_file(path: Path) -> str:
 
 def load_parent_hydraulic_conductivity_tif(
     path: str | Path,
-) -> tuple[Array, dict[str, object]]:
+) -> tuple[Array, dict[str, Any]]:
     """Load the historical parent GeoTIFF while retaining provenance metadata.
 
     Nodata values are returned as NaN. This mirrors the role of the historical
@@ -252,7 +244,7 @@ def load_parent_hydraulic_conductivity_tif(
 
 def sample_parent_hydraulic_conductivity_at_projected_points(
     parent_hydraulic_conductivity_m_s: Array,
-    parent_metadata: dict[str, object],
+    parent_metadata: dict[str, Any],
     x_m: Array,
     y_m: Array,
     *,
@@ -288,12 +280,7 @@ def sample_parent_hydraulic_conductivity_at_projected_points(
 
     col = (x - c) / a - 0.5
     row = (y - f) / e - 0.5
-    inside = (
-        (row >= 0.0)
-        & (row <= parent.shape[0] - 1)
-        & (col >= 0.0)
-        & (col <= parent.shape[1] - 1)
-    )
+    inside = (row >= 0.0) & (row <= parent.shape[0] - 1) & (col >= 0.0) & (col <= parent.shape[1] - 1)
     sampled = np.full(x.shape, np.nan, dtype=np.float64)
     if np.any(inside):
         interpolator = RegularGridInterpolator(
@@ -306,8 +293,6 @@ def sample_parent_hydraulic_conductivity_at_projected_points(
             bounds_error=False,
             fill_value=np.nan,
         )
-        sampled[inside] = interpolator(
-            np.column_stack((row[inside], col[inside]))
-        )
+        sampled[inside] = interpolator(np.column_stack((row[inside], col[inside])))
     valid = inside & np.isfinite(sampled) & (sampled > 0.0)
     return sampled, valid

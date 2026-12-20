@@ -10,8 +10,8 @@ from subsurface_uq.sampling.scenarios import (
     bounds_to_lognormal, lognormal_to_bounds, scenario_matrix, scenario_weights)
 from subsurface_uq.sampling.input_model import load_conditional_kl_input_model
 from subsurface_uq.sampling.reference_field import save_reference_field_input_model
-from subsurface_uq.experiments.reference_scenarios import run_matrix
-from subsurface_uq.experiments.reference_kl_sensitivity import compare_qoi_truncations
+from subsurface_uq.experiments.legacy.reference_scenarios import run_matrix
+from subsurface_uq.experiments.legacy.reference_kl_sensitivity import compare_qoi_truncations
 
 
 def test_physical_and_quantile_roundtrips_and_coverage():
@@ -124,7 +124,7 @@ def test_paired_temperature_qoi_sensitivity_is_reproducible(method):
 
 def test_temperature_kl_cli_queries_adapter_and_records_qoi_context(tmp_path, monkeypatch):
     import torch
-    from subsurface_uq.experiments.reference_kl_sensitivity import main
+    from subsurface_uq.experiments.legacy.reference_kl_sensitivity import main
     from subsurface_uq.rq1 import config as config_module
     from subsurface_uq.surrogates.release25_runtime import Release25Runtime
     from subsurface_uq.surrogates import bounded_streamlines
@@ -159,7 +159,7 @@ def test_temperature_kl_cli_queries_adapter_and_records_qoi_context(tmp_path, mo
 
 
 def test_single_reference_cli_explicit_mode_counts(tmp_path):
-    from subsurface_uq.experiments.reference_field_permeability import main
+    from subsurface_uq.experiments.legacy.reference_field_permeability import main
     np.save(tmp_path / 'ref.npy', np.full((4, 4), 1e-10))
     assert main(['--reference-npy', str(tmp_path / 'ref.npy'), '--reference-run', 'RUN_1',
                  '--permeability-convention', 'historical-training', '--residual-std-log10-k', '.05',

@@ -6,7 +6,7 @@ import json
 import numpy as np
 import pytest
 
-from subsurface_uq.experiments.reference_kernel_study import _canonical, _temperature_attachment
+from subsurface_uq.experiments.legacy.reference_kernel_study import _canonical, _temperature_attachment
 from subsurface_uq.io import sha256_file
 
 

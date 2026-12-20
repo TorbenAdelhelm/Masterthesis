@@ -21,19 +21,19 @@ from numpy.lib.format import open_memmap
 from scipy.special import ndtri
 import yaml
 
-from ..io import git_head, runtime_versions, sha256_file
-from ..sampling.gstools_reference import GSToolsReferenceFFTSampler, GSToolsReferenceSpec
-from ..sampling.covariance_reconstruction import OrdinaryKrigingSystem
-from ..sampling.measurement_density import coverage_locations, gaussian_crps, observation_condition_number, native_ensembles
-from ..sampling.reference_coherence import native_short_range_features, reference_ensemble_coherence
-from ..statistics.online import OnlineFieldStatistics
-from ..statistics.regional_temperature import empirical_tail_risk, regional_deviation_samples
-from ..statistics.temperature_risk import receptor_risk, scalar_temperature_qois, validate_output_grid
-from ..rq1.analysis import scalar_summary
-from ..surrogates.frozen_temperature import load_frozen_temperature_model
-from .conditioning_temperature import _figure, _summarize_case
+from ...io import git_head, runtime_versions, sha256_file
+from ...sampling.gstools_reference import GSToolsReferenceFFTSampler, GSToolsReferenceSpec
+from ...sampling.covariance_reconstruction import OrdinaryKrigingSystem
+from ...sampling.measurement_density import coverage_locations, gaussian_crps, observation_condition_number, native_ensembles
+from ...sampling.reference_coherence import native_short_range_features, reference_ensemble_coherence
+from ...statistics.online import OnlineFieldStatistics
+from ...statistics.regional_temperature import empirical_tail_risk, regional_deviation_samples
+from ...statistics.temperature_risk import receptor_risk, scalar_temperature_qois, validate_output_grid
+from ...rq1.analysis import scalar_summary
+from ...surrogates.frozen_temperature import load_frozen_temperature_model
+from ..conditioning_temperature import _figure, _summarize_case
 from .covariance_reconstruction import quantile_interval
-from .reference_conditioning import _identity, _name, _positive_integer, _relative_path, _seed, _write
+from ..reference_conditioning import _identity, _name, _positive_integer, _relative_path, _seed, _write
 
 
 _KEYS={"references","kernel_fits","fit_max_lag_m","families","sigma_log10","screen_sigma_log10",
@@ -106,7 +106,7 @@ def load_config(path):
 
 
 def _sources(source,cfg,refs):
-    package=Path(__file__).parents[1]
+    package=Path(__file__).parents[2]
     fits = [] if "validation" in cfg else [_relative_path(cfg["kernel_fits"],source.parent)]
     files=[source,*fits,*sorted(package.rglob("*.py")),*[r["path"] for r in refs.values()]]
     return {str(p.resolve()):sha256_file(p) for p in files}
@@ -128,7 +128,7 @@ def screen(source,cfg,refs,output):
     if output.exists():raise ValueError("screening requires a fresh output directory")
     output.mkdir(parents=True)
     manifest={"status":"screening","configuration":cfg,"configuration_path":str(source),"source_sha256":_sources(source,cfg,refs),
-        "base_git_commit":git_head(Path(__file__).parents[3]),"runtime":runtime_versions(("numpy","scipy","gstools","torch")),
+        "base_git_commit":git_head(Path(__file__).parents[4]),"runtime":runtime_versions(("numpy","scipy","gstools","torch")),
         "information_state":"unknown constant mean estimated only from selected exact readings; no full-reference mean",
         "reference_pooling":None,"scenario_weights":None,"sample_filtering":None,"measurement_error_variance":0.,
         "kernel_prior_information":"frozen full-reference texture-fit lengths; not independently calibrated uncertainty",

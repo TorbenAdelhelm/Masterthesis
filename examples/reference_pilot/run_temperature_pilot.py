@@ -20,7 +20,7 @@ import torch
 import yaml
 
 import subsurface_uq
-from subsurface_uq.experiments.reference_kl_sensitivity import compare_qoi_truncations
+from subsurface_uq.experiments.legacy.reference_kl_sensitivity import compare_qoi_truncations
 from subsurface_uq.io import git_head, runtime_versions, sha256_file
 from subsurface_uq.rq1.config import load_rq1_config
 from subsurface_uq.sampling.input_model import load_conditional_kl_input_model

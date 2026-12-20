@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 from subsurface_uq.experiments import controlled_field_benchmark as controlled
-from subsurface_uq.experiments import conditional_density_visual as gallery
+from subsurface_uq.experiments.legacy import conditional_density_visual as gallery
 from subsurface_uq.experiments.reference_selection import reference_name
 from subsurface_uq.io import sha256_file
 from subsurface_uq.sampling.reference_inventory import discover_reference_runs

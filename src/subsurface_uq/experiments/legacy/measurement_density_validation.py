@@ -10,11 +10,11 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from ..io import git_head, runtime_versions, sha256_file
-from ..sampling.gstools_reference import GSToolsReferenceSpec
-from ..sampling.measurement_density import coverage_locations
-from ..validation.reconstruction import spatial_test_partition, select_covariance, predict_points, withheld_diagnostics
-from .reference_conditioning import _identity, _positive_integer, _seed, _write
+from ...io import git_head, runtime_versions, sha256_file
+from ...sampling.gstools_reference import GSToolsReferenceSpec
+from ...sampling.measurement_density import coverage_locations
+from ...validation.reconstruction import spatial_test_partition, select_covariance, predict_points, withheld_diagnostics
+from ..reference_conditioning import _identity, _positive_integer, _seed, _write
 
 
 def validate_settings(cfg):
@@ -123,7 +123,7 @@ def screen_validation(source, cfg, refs, output, *, source_hashes):
     output.mkdir(parents=True)
     settings = cfg["validation"]
     manifest = {"status": "validating", "configuration": cfg, "configuration_path": str(source),
-        "source_sha256": source_hashes, "base_git_commit": git_head(Path(__file__).parents[3]),
+        "source_sha256": source_hashes, "base_git_commit": git_head(Path(__file__).parents[4]),
         "runtime": runtime_versions(("numpy", "scipy", "gstools", "torch")),
         "mode": "observations_only_spatial_validation", "designs": [],
         "information_state": "unknown constant mean estimated from the current exact-reading prefix",

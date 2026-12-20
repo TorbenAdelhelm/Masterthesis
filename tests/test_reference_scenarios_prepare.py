@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import yaml
 
-from subsurface_uq.experiments import reference_scenarios
+from subsurface_uq.experiments.legacy import reference_scenarios
 from subsurface_uq.io import sha256_file
 from subsurface_uq.sampling.input_model import load_conditional_kl_input_model
 from subsurface_uq.sampling.scenarios import reference_scenario_from_config, scenario_matrix

@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from ..io import sha256_file
+from ...io import sha256_file
 
 RUNS = ("RUN_1", "RUN_2", "RUN_4")
 SHAPE = (2560, 2560)
@@ -69,8 +69,8 @@ def read_raw(file):
 
 
 def replay(root, dataset, dest, name, threads):
-    from ..surrogates.release25_runtime import PreparedLGCNNScenario
-    from ..surrogates.frozen_temperature import load_frozen_temperature_model
+    from ...surrogates.release25_runtime import PreparedLGCNNScenario
+    from ...surrogates.frozen_temperature import load_frozen_temperature_model
     from .compare_checkpoints import crop_origin
 
     file = dataset / name / "pflotran.h5"

@@ -90,7 +90,7 @@ From the repository root, with the reference arrays and scientific environment
 available:
 
 ```bash
-python -m subsurface_uq.experiments.measurement_density \
+python -m subsurface_uq.experiments.legacy.measurement_density \
   --config configs/measurement_density.validation.yaml \
   --output-dir run_output/measurement_density_validated \
   --stage validate
@@ -102,24 +102,24 @@ continue after setting the existing model YAML and asset paths in its configurat
 **before validation**:
 
 ```bash
-python -m subsurface_uq.experiments.measurement_density \
+python -m subsurface_uq.experiments.legacy.measurement_density \
   --config configs/measurement_density.validation.yaml \
   --output-dir run_output/measurement_density_validated \
   --stage inputs
 
-python -m subsurface_uq.experiments.measurement_density \
+python -m subsurface_uq.experiments.legacy.measurement_density \
   --config configs/measurement_density.validation.yaml \
   --output-dir run_output/measurement_density_validated \
   --stage temperatures
 
-python -m subsurface_uq.experiments.measurement_density \
+python -m subsurface_uq.experiments.legacy.measurement_density \
   --config configs/measurement_density.validation.yaml \
   --output-dir run_output/measurement_density_validated \
   --stage report
 ```
 
 `--stage all` runs this sequence and stops after the written validation analysis
-if the checks fail. The installed alias is `subsurface-uq-measurement-density`.
+if the checks fail. The installed alias is `python -m subsurface_uq.experiments.legacy.measurement_density`.
 Configuration/source/reference hashes and validation artifact hashes are checked
 before continued execution. Changed scientific configuration requires a fresh
 output directory. Old frozen studies remain unchanged.

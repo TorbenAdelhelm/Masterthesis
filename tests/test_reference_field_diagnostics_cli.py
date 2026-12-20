@@ -8,7 +8,7 @@ import yaml
 from scipy.special import ndtri
 from scipy.stats import qmc
 
-from subsurface_uq.experiments import reference_field_diagnostics as diagnostics
+from subsurface_uq.experiments.legacy import reference_field_diagnostics as diagnostics
 from subsurface_uq.sampling.reference_field import (
     build_reference_field_maps,
     save_reference_field_input_model,

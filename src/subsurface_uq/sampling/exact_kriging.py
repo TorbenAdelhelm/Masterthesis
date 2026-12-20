@@ -123,9 +123,7 @@ def exact_simple_kriging_posterior(
     if rank_tolerance <= 0.0 or not np.isfinite(rank_tolerance):
         raise ValueError("rank_tolerance must be finite and positive")
     if abs(float(angle_rad)) > 1e-14:
-        raise NotImplementedError(
-            "exact full-covariance evaluation currently supports grid-aligned anisotropy only"
-        )
+        raise NotImplementedError("exact full-covariance evaluation currently supports grid-aligned anisotropy only")
 
     indices, values, noise = _validate_observations(
         shape=shape,
@@ -228,17 +226,13 @@ def exact_simple_kriging_predict_points(
     if not np.all(np.isfinite(values)):
         raise ValueError("observation_log10_k must be finite")
     if abs(float(angle_rad)) > 1e-14:
-        raise NotImplementedError(
-            "continuous exact kriging currently supports grid-aligned anisotropy only"
-        )
+        raise NotImplementedError("continuous exact kriging currently supports grid-aligned anisotropy only")
     model = str(covariance_model).strip().lower()
     if model not in SUPPORTED_CALIBRATION_MODELS:
         raise ValueError(f"unsupported covariance model: {model}")
     mean = float(mean_log10_k)
     std = float(std_log10_k)
-    structured_std = (
-        std if structured_std_log10_k is None else float(structured_std_log10_k)
-    )
+    structured_std = std if structured_std_log10_k is None else float(structured_std_log10_k)
     nugget_std = float(nugget_std_log10_k)
     ly = float(length_scale_y_m)
     lx = float(length_scale_x_m)
@@ -285,9 +279,7 @@ def exact_simple_kriging_predict_points(
         length_scale_y_m=ly,
         length_scale_x_m=lx,
     ) + np.diag(nugget_variance + noise**2)
-    inverse_dd = _symmetric_psd_inverse(
-        covariance_dd, rank_tolerance=float(rank_tolerance)
-    )
+    inverse_dd = _symmetric_psd_inverse(covariance_dd, rank_tolerance=float(rank_tolerance))
     alpha = inverse_dd @ (values - mean)
 
     posterior_mean = np.empty(queries.shape[0], dtype=np.float64)
@@ -305,12 +297,8 @@ def exact_simple_kriging_predict_points(
         covariance_qd = structured_variance * rho_qd
         posterior_mean[start:stop] = mean + covariance_qd @ alpha
         solved = covariance_qd @ inverse_dd
-        query_variance = structured_variance + (
-            nugget_variance if include_query_nugget else 0.0
-        )
-        posterior_variance[start:stop] = np.maximum(
-            query_variance - np.sum(solved * covariance_qd, axis=1), 0.0
-        )
+        query_variance = structured_variance + (nugget_variance if include_query_nugget else 0.0)
+        posterior_variance[start:stop] = np.maximum(query_variance - np.sum(solved * covariance_qd, axis=1), 0.0)
 
     return ExactPointKrigingResult(
         mean_log10_k=posterior_mean,

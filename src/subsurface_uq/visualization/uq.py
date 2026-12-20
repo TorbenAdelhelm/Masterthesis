@@ -1,16 +1,17 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 import json
+from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Mapping
+from typing import Any
 
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.colors import TwoSlopeNorm
 import numpy as np
+from matplotlib.colors import TwoSlopeNorm
 
 Array = np.ndarray
 
@@ -30,7 +31,8 @@ class MonteCarloPlotData:
 
     @property
     def field_shape(self) -> tuple[int, int]:
-        return tuple(int(value) for value in self.mean.shape)
+        h, w = self.mean.shape
+        return int(h), int(w)
 
     @property
     def temperature_range(self) -> Array:
@@ -105,9 +107,7 @@ def load_monte_carlo_plot_data(path: str | Path) -> MonteCarloPlotData:
             if probabilities.ndim != 3:
                 raise ValueError("exceedance_probabilities must have shape [K,H,W]")
             if probabilities.shape != (len(threshold_values), *shape):
-                raise ValueError(
-                    "exceedance probability shape does not match thresholds/temperature field"
-                )
+                raise ValueError("exceedance probability shape does not match thresholds/temperature field")
             if not np.all(np.isfinite(probabilities)):
                 raise ValueError("exceedance probabilities contain non-finite values")
             if np.any((probabilities < 0.0) | (probabilities > 1.0)):
@@ -173,7 +173,7 @@ def _threshold_token(value: float) -> str:
     return text
 
 
-def _background_from_metadata(metadata: Mapping[str, object]) -> float | None:
+def _background_from_metadata(metadata: Mapping[str, Any]) -> float | None:
     value = metadata.get("background_temperature")
     if value is None:
         return None
@@ -291,10 +291,7 @@ def save_monte_carlo_uq_plots(
             saved[key] = _save_map(
                 data.exceedance_probabilities[index],
                 root / f"{prefix}_{key}.png",
-                title=(
-                    f"P(Delta T >= {threshold:g} degC), empirical Monte Carlo "
-                    f"(N={data.count})"
-                ),
+                title=(f"P(Delta T >= {threshold:g} degC), empirical Monte Carlo (N={data.count})"),
                 colorbar_label="probability",
                 cell_size_m=cell_size_m,
                 cmap="viridis",

@@ -15,8 +15,7 @@ def _require_openpyxl():
         import openpyxl
     except ImportError as exc:
         raise ImportError(
-            "Munich measurement loading requires openpyxl. Install with "
-            "python -m pip install -e \".[geostat]\""
+            'Munich measurement loading requires openpyxl. Install with python -m pip install -e ".[geostat]"'
         ) from exc
     return openpyxl
 
@@ -48,6 +47,7 @@ def hydraulic_conductivity_to_intrinsic_permeability(
         raise ValueError("hydraulic conductivity must be finite and positive")
     if permeability_convention == "historical-training":
         from .historical_realistic import HISTORICAL_HYDRAULIC_TO_PERMEABILITY_DIVISOR
+
         return values / HISTORICAL_HYDRAULIC_TO_PERMEABILITY_DIVISOR
     if permeability_convention != "physical":
         raise ValueError("permeability_convention must be physical or historical-training")
@@ -121,9 +121,7 @@ def load_reference_horizontal_grid(
             try:
                 pair = (float(parts[0]), float(parts[1]))
             except ValueError as exc:
-                raise ValueError(
-                    f"reference-grid row {line_number} does not begin with numeric X Y"
-                ) from exc
+                raise ValueError(f"reference-grid row {line_number} does not begin with numeric X Y") from exc
             if pair != last:
                 xy.add(pair)
                 last = pair
@@ -191,12 +189,14 @@ class MunichHydraulicConductivityMeasurements:
     def coordinates_xy_m(self) -> Array:
         return np.column_stack((self.x_m, self.y_m))
 
-    def subset(self, mask: Array) -> "MunichHydraulicConductivityMeasurements":
+    def subset(self, mask: Array) -> MunichHydraulicConductivityMeasurements:
         mask = np.asarray(mask, dtype=bool)
         if mask.shape != (len(self),):
             raise ValueError("subset mask has wrong shape")
+
         def optional(values):
             return None if values is None else values[mask]
+
         return MunichHydraulicConductivityMeasurements(
             measurement_id=self.measurement_id[mask],
             excel_row=self.excel_row[mask],
@@ -227,12 +227,10 @@ class MunichHydraulicConductivityMeasurements:
                 "stratigraphy": str(self.stratigraphy[index]),
                 "groundwater_state": str(self.groundwater_state[index]),
             }
-            if self.ix is not None:
+            if self.ix is not None and self.iy is not None and self.nearest_cell_displacement_m is not None:
                 row["ix"] = int(self.ix[index])
                 row["iy"] = int(self.iy[index])
-                row["nearest_cell_displacement_m"] = float(
-                    self.nearest_cell_displacement_m[index]
-                )
+                row["nearest_cell_displacement_m"] = float(self.nearest_cell_displacement_m[index])
             rows.append(row)
         return rows
 
@@ -259,8 +257,14 @@ def load_munich_hydraulic_conductivity_measurements(
     header = next(iterator)
     columns = {_clean_text(value): index for index, value in enumerate(header)}
     required = [
-        "Ob_Id", "Rechtswert", "Hochwert", "BEARBEITER", "KF Wert",
-        "Landkreis", "Strategrap", "GW_Zustand",
+        "Ob_Id",
+        "Rechtswert",
+        "Hochwert",
+        "BEARBEITER",
+        "KF Wert",
+        "Landkreis",
+        "Strategrap",
+        "GW_Zustand",
     ]
     missing = [name for name in required if name not in columns]
     if missing:
@@ -332,7 +336,7 @@ def load_munich_hydraulic_conductivity_measurements(
     if reference_grid is not None:
         mapped_ix, mapped_iy, active = reference_grid.nearest_indices(x, y)
         counters["outside_active_footprint"] = int(np.count_nonzero(~active))
-        accepted = [row for row, keep in zip(accepted, active.tolist()) if keep]
+        accepted = [row for row, keep in zip(accepted, active.tolist(), strict=False) if keep]
         if not accepted:
             raise ValueError("no measurements lie on the active reference-grid footprint")
         x = x[active]
@@ -377,10 +381,11 @@ def load_munich_hydraulic_conductivity_measurements(
         "above_nominal_5e-2_count": int(np.count_nonzero(measurements.hydraulic_conductivity_m_s > 5.0e-2)),
     }
     if displacement is not None:
+        assert measurements.ix is not None and measurements.iy is not None
         metadata.update(
             {
                 "distinct_reference_cells": int(
-                    len(set(zip(measurements.iy.tolist(), measurements.ix.tolist())))
+                    len(set(zip(measurements.iy.tolist(), measurements.ix.tolist(), strict=False)))
                 ),
                 "median_nearest_cell_displacement_m": float(np.median(displacement)),
                 "max_nearest_cell_displacement_m": float(np.max(displacement)),
@@ -397,7 +402,7 @@ def aggregate_measurements_by_reference_cell(
     if measurements.ix is None or measurements.iy is None:
         raise ValueError("measurements must first be mapped to a reference grid")
     groups: dict[tuple[int, int], list[int]] = {}
-    for index, cell in enumerate(zip(measurements.iy.tolist(), measurements.ix.tolist())):
+    for index, cell in enumerate(zip(measurements.iy.tolist(), measurements.ix.tolist(), strict=False)):
         groups.setdefault(cell, []).append(index)
     rows: list[dict[str, object]] = []
     log_values = measurements.log10_hydraulic_conductivity

@@ -91,7 +91,7 @@ the temperature crop at local coordinates 3.83–8.97 km on both axes.
 ## Reproduction and recovery
 
 ```powershell
-subsurface-uq-density-gallery --config configs/conditional_density.visual.yaml --output-dir run_output/conditional_density_visual_new --stage all
+python -m subsurface_uq.experiments.legacy.conditional_density_visual --config configs/conditional_density.visual.yaml --output-dir run_output/conditional_density_visual_new --stage all
 ```
 
 The stages are `plan`, `inputs`, `temperatures` and `report`. `all` and `plan`

@@ -22,8 +22,8 @@ from subsurface_uq.sampling.reference_coherence import (
     native_short_range_features, reference_ensemble_coherence, _correlation,
     _relative_error, _iid_covariance_relative_rmse, _prefix_convergence, _safe)
 from subsurface_uq.sampling.training_compatibility import permeability_field_features
-from subsurface_uq.experiments.reference_field_diagnostics import _native_marginal, _probe_indices
-from subsurface_uq.experiments.reference_field_permeability import coarsen_reference
+from subsurface_uq.experiments.legacy.reference_field_diagnostics import _native_marginal, _probe_indices
+from subsurface_uq.experiments.legacy.reference_field_permeability import coarsen_reference
 from subsurface_uq.visualization.reference_fields import reference_field_agreement, plot_reference_field_comparison
 
 

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Mapping, Sequence
 
 import numpy as np
 from scipy.optimize import least_squares
@@ -293,9 +293,7 @@ def calibrate_point_covariance_candidates(
         total_variance = structured_variance + nugget_variance
         structured_std = float(np.sqrt(structured_variance))
         nugget_std = float(np.sqrt(nugget_variance))
-        nugget_fraction = (
-            float(nugget_variance / total_variance) if total_variance > 0.0 else 0.0
-        )
+        nugget_fraction = float(nugget_variance / total_variance) if total_variance > 0.0 else 0.0
         results.append(
             CovarianceCalibrationResult(
                 covariance_model=model,
@@ -363,10 +361,7 @@ def correlation_for_offsets(
         return np.exp(-(dy / ly + dx / lx))
     if model == "radial_exponential":
         return np.exp(-np.sqrt((dy / ly) ** 2 + (dx / lx) ** 2))
-    raise ValueError(
-        "covariance_model must be one of "
-        f"{', '.join(SUPPORTED_CALIBRATION_MODELS)}"
-    )
+    raise ValueError(f"covariance_model must be one of {', '.join(SUPPORTED_CALIBRATION_MODELS)}")
 
 
 def _fit_candidate(
@@ -492,24 +487,23 @@ def _fit_point_candidate_with_nugget(
         dtype=np.float64,
     )
     initial_total_variance = sample_variance
-    initial_fraction = float(
-        np.clip(np.median(first_bin_values) / sample_variance, 0.05, 0.80)
-    )
+    initial_fraction = float(np.clip(np.median(first_bin_values) / sample_variance, 0.05, 0.80))
     if not fit_nugget:
         initial_fraction = 0.0
 
     total_lower = max(sample_variance * 0.10, np.finfo(float).eps)
     total_upper = max(sample_variance * 4.0, total_lower * 10.0)
     directions = ("y", "x", "diag")
-    all_counts = np.concatenate(
-        [np.asarray(pair_counts[direction], dtype=np.float64) for direction in directions]
-    )
+    all_counts = np.concatenate([np.asarray(pair_counts[direction], dtype=np.float64) for direction in directions])
     count_scale = max(float(np.mean(all_counts)), 1.0)
 
     if fit_nugget:
         fraction_lower = 1.0e-6
         fraction_upper = 0.95
-        logit = lambda value: np.log(value / (1.0 - value))
+
+        def logit(value):
+            return np.log(value / (1.0 - value))
+
         x0 = np.asarray(
             [
                 np.log(initial_y_m),
@@ -585,9 +579,7 @@ def _fit_point_candidate_with_nugget(
                 - empirical
             ) / scale
             if pair_count_weighted_fit:
-                weights = np.sqrt(
-                    np.asarray(pair_counts[direction], dtype=np.float64) / count_scale
-                )
+                weights = np.sqrt(np.asarray(pair_counts[direction], dtype=np.float64) / count_scale)
                 difference = difference * weights
             pieces.append(difference)
         return np.concatenate(pieces)
@@ -618,17 +610,13 @@ def _fit_point_candidate_with_nugget(
         )
         counts = np.asarray(pair_counts[direction], dtype=np.float64)
         errors[direction] = float(np.sqrt(np.mean(difference**2)))
-        errors[f"weighted_{direction}"] = float(
-            np.sqrt(np.sum(counts * difference**2) / np.sum(counts))
-        )
+        errors[f"weighted_{direction}"] = float(np.sqrt(np.sum(counts * difference**2) / np.sum(counts)))
         all_differences.append(difference)
         all_weights.append(counts)
     concatenated = np.concatenate(all_differences)
     weights = np.concatenate(all_weights)
     errors["all"] = float(np.sqrt(np.mean(concatenated**2)))
-    errors["weighted_all"] = float(
-        np.sqrt(np.sum(weights * concatenated**2) / np.sum(weights))
-    )
+    errors["weighted_all"] = float(np.sqrt(np.sum(weights * concatenated**2) / np.sum(weights)))
     return ly, lx, structured_variance, nugget_variance, errors
 
 
@@ -656,9 +644,7 @@ def calibrate_covariance_candidates(
     if dof <= 0:
         raise ValueError("not enough cells to estimate within-field log10 variance")
     std = float(np.sqrt(np.sum(centered * centered) / dof))
-    between_std = (
-        float(np.std(field_means, ddof=1)) if field_means.size >= 2 else 0.0
-    )
+    between_std = float(np.std(field_means, ddof=1)) if field_means.size >= 2 else 0.0
     if not np.isfinite(std) or std <= 0.0:
         raise ValueError("log10 permeability must have positive within-field variance")
     sill = std * std

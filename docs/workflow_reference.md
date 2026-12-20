@@ -390,7 +390,7 @@ coordinate path; the radial model uses GSTools conditioned random fields for
 scalable Monte Carlo generation.
 
 ```bash
-subsurface-uq-realistic-permeability calibrate \
+python -m subsurface_uq.experiments.legacy.realistic_permeability calibrate \
   --fields data/real_k.npy \
   --cell-size-m 5 \
   --spatial-stride 4 \
@@ -412,7 +412,7 @@ Before evaluating measurement-conditioned stochastic fields on the release25
 chosen DaRUS real-permeability run:
 
 ```bash
-python -m subsurface_uq.experiments.realistic_permeability georeference-domain \
+python -m subsurface_uq.experiments.legacy.realistic_permeability georeference-domain \
   --raw-dataset data/dataset_100hp_giant_real_fixP0_0025 \
   --run RUN_1 \
   --reference-grid "C:/path/to/3D_K_Field_Munich_K_P10_P50_P90.csv" \
@@ -435,7 +435,7 @@ When a single Munich-reference match is weak, run the predefined nine-way
 diagnostic sweep instead of lowering the thresholds:
 
 ```bash
-python -m subsurface_uq.experiments.realistic_permeability georeference-sweep \
+python -m subsurface_uq.experiments.legacy.realistic_permeability georeference-sweep \
   --raw-dataset data/dataset_100hp_giant_real_fixP0_0025 \
   --runs RUN_1 RUN_2 RUN_3 \
   --reference-grid "C:/path/to/3D_K_Field_Munich_K_P10_P50_P90.csv" \
@@ -477,7 +477,7 @@ Calibrate the DaRUS-5065 training-field support descriptors on exactly the three
 training runs:
 
 ```bash
-python -m subsurface_uq.experiments.realistic_permeability calibrate \
+python -m subsurface_uq.experiments.legacy.realistic_permeability calibrate \
   --fields data/dataset_100hp_giant_real_fixP0_0025 \
   --runs <TRAIN_RUN_A> <TRAIN_RUN_B> <TRAIN_RUN_C> \
   --cell-size-m 5 \
@@ -493,7 +493,7 @@ directional variograms, structured variance, nugget and covariance length scales
 Then generate the conditional field ensemble:
 
 ```bash
-python -m subsurface_uq.experiments.realistic_permeability new-domain-generate \
+python -m subsurface_uq.experiments.legacy.realistic_permeability new-domain-generate \
   --measurements "C:/path/to/kf_werte_190201.xlsx" \
   --reference-grid "C:/path/to/3D_K_Field_Munich_K_P10_P50_P90.csv" \
   --training-fields data/dataset_100hp_giant_real_fixP0_0025 \
@@ -569,7 +569,7 @@ robustness check, and conditions the selected model on all accepted real
 observations.
 
 ```bash
-python -m subsurface_uq.experiments.realistic_permeability measurement-evaluate \
+python -m subsurface_uq.experiments.legacy.realistic_permeability measurement-evaluate \
   --measurements "data/Messdaten/kf-Werte München/kf_werte_190201.xlsx" \
   --reference-grid "data/Messdaten/kf-Werte München/kf-Werte-3D Modell/3D_K_Field_Munich_K_P10_P50_P90.csv" \
   --output-dir run_output/realistic_k/measurements

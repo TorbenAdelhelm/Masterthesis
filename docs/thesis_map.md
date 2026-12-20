@@ -3,7 +3,12 @@
 This page links the thesis outline to the code. Methods live in the library
 packages under `src/subsurface_uq/`. The `thesis` package maps experiments E1–E5
 (Section 10.5) to the commands that produce their results. Earlier studies that
-are outside the thesis pipeline live in `experiments/legacy/`.
+are outside the thesis pipeline live in `experiments/legacy/` (run them with
+`python -m subsurface_uq.experiments.legacy.<module>`). `experiments/` itself keeps
+only what the thesis uses: E1 (`release25_empirical`), E2 (`release25_rq1`,
+`release25_gaussian_pce`), the synthetic-truth calibration of Section 9.6
+(`controlled_field_benchmark` and the modules it builds on), the HSIC screen
+(`ensemble_diagnostics`) and the dashboard's localized scan (`localized_scan`).
 
 ```bash
 subsurface-uq-thesis list          # experiments, chapters, commands and inputs
@@ -27,8 +32,10 @@ subsurface-uq-thesis run E4 --help
 | 8.4 | PCE with Hermite basis | `pce/regression.py`, `pce/basis.py` |
 | 8.5 | Sobol indices from PCE coefficients | `pce/sobol.py` (also written to every saved PCE result) |
 | 8.5 | HSIC dependence screen | `statistics/dependence.py` |
-| 8.6 | Plume length (streamline or connected region) | `statistics/plume.py` |
+| 8.6 | Exceedance `P(ΔT > threshold)`, strict everywhere | `statistics/exceedance.py`, `statistics/pixel_qrf.py`, `QuantileRegressionForest.predict_exceedance` |
+| 8.6 | Plume length (connected region; streamline variant as cross-check) | `statistics/plume.py` |
 | 8.6 | Exceedance probability, warming area, receptors | `statistics/exceedance.py`, `statistics/temperature_risk.py` |
+| 8.7 | Fan charts at the receptors and over the run budget | `visualization/fan_chart.py` (RQ1 writes `<variant>/figures/qoi/receptor_fan_chart.png`) |
 | 8.7 | Maps, dashboard | `visualization/` |
 | 9.3 | Quantile regression forest, G statistic, pooled quantiles | `statistics/quantile_forest.py` |
 | 9.4–9.5 | Pixel-wise QRF on ΔT, marginal quantile and exceedance maps | `statistics/pixel_qrf.py` |

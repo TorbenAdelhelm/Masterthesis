@@ -2,16 +2,20 @@
 
 Two definitions are provided, both in metres:
 
+* :func:`plume_length_connected` takes the connected region of cells whose
+  warming ``T - background`` exceeds the threshold and that contains the
+  injection well, and returns the largest distance from the well to a cell in
+  that region, optionally projected onto the mean flow direction. This is the
+  definition used in the thesis (Section 8.6, experiments E4/E5): it needs no
+  streamline, so it works on every stored LGCNN output.
 * :func:`plume_length_along_streamline` follows the central streamline that
   starts at the injection well and returns the arc length up to the first
-  point where the warming ``T - background`` drops to or below the threshold.
-  This is the definition used in the thesis (Section 8.6), because it matches
-  how authorities read a plume: the distance downstream until the warming
-  falls below the regulatory limit.
-* :func:`plume_length_connected` needs no streamline. It takes the connected
-  region of cells above the threshold that contains the injection well and
-  returns the largest distance from the well to a cell in that region,
-  optionally projected onto the mean flow direction.
+  point where the warming drops to or below the threshold. It reads closer to
+  how authorities describe a plume but needs the streamline of each run; it
+  is kept as a cross-check.
+
+Both use the strict comparison ``T - background > threshold``, the same as
+every exceedance probability in the package.
 
 Both work on one field ``[H,W]``; :func:`plume_lengths` maps a batch.
 """

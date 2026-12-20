@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Mapping, Sequence
+from typing import Any
 
 import matplotlib
 
@@ -21,7 +22,6 @@ from ..sampling.geospatial import (
 from ..sampling.new_domain import NewLGCNNDomain
 
 Array = np.ndarray
-
 
 
 def save_permeability_field_png(
@@ -89,15 +89,8 @@ def _model_semivariogram(
         length_scale_y_m=result.length_scale_y_m,
         length_scale_x_m=result.length_scale_x_m,
     )
-    structured_std = (
-        result.std_log10_k
-        if result.structured_std_log10_k is None
-        else result.structured_std_log10_k
-    )
-    semivariance = (
-        result.nugget_std_log10_k**2
-        + structured_std**2 * (1.0 - rho)
-    )
+    structured_std = result.std_log10_k if result.structured_std_log10_k is None else result.structured_std_log10_k
+    semivariance = result.nugget_std_log10_k**2 + structured_std**2 * (1.0 - rho)
     # A nugget is the discontinuity for h>0; by definition gamma(0)=0.
     semivariance = np.where(distances == 0.0, 0.0, semivariance)
     return semivariance
@@ -117,6 +110,7 @@ def plot_variogram_fits(
         axes,
         ("y", "x", "diag"),
         ("y direction", "x direction", "main diagonal"),
+        strict=False,
     ):
         distances, empirical = variograms[direction]
         axis.plot(distances, empirical, marker="o", markersize=3, label="empirical")
@@ -240,7 +234,7 @@ def plot_heldout_reconstruction(
 
 
 def plot_heldout_metric_comparison(
-    rows: Sequence[Mapping[str, object]],
+    rows: Sequence[Mapping[str, Any]],
     destination: str | Path,
 ) -> Path:
     """Plot the principal held-out reconstruction metrics across models."""
@@ -270,7 +264,7 @@ def plot_heldout_metric_comparison(
 
 
 def plot_measurement_cv_comparison(
-    rows: Sequence[Mapping[str, object]],
+    rows: Sequence[Mapping[str, Any]],
     destination: str | Path,
 ) -> Path:
     """Plot spatial-CV RMSE, coverage and Gaussian NLPD for real measurements."""
@@ -335,14 +329,9 @@ def plot_georeference_alignment(
 
     path = Path(destination).expanduser().resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
-    reference_log = np.where(
-        reference.active_mask, np.log10(reference.values), np.nan
-    )
+    reference_log = np.where(reference.active_mask, np.log10(reference.values), np.nan)
     raw_geo = orient_raw_field(raw_field, mapping.transform)
-    raw_corrected = (
-        np.log10(np.asarray(raw_geo, dtype=np.float64))
-        - mapping.log10_unit_shift_raw_minus_reference
-    )
+    raw_corrected = np.log10(np.asarray(raw_geo, dtype=np.float64)) - mapping.log10_unit_shift_raw_minus_reference
     finite_reference = reference_log[np.isfinite(reference_log)]
     finite_raw = raw_corrected[np.isfinite(raw_corrected)]
     combined = np.concatenate((finite_reference, finite_raw))
@@ -401,22 +390,15 @@ def plot_georeference_alignment(
         vmin=vmin,
         vmax=vmax,
     )
-    axes[1].set_title(
-        f"Oriented raw field (unit-shift corrected)\n{mapping.transform}"
-    )
+    axes[1].set_title(f"Oriented raw field (unit-shift corrected)\n{mapping.transform}")
     axes[1].set_xlabel("x [m]")
     axes[1].set_ylabel("y [m]")
     figure.colorbar(image1, ax=axes[1], label=f"log10({reference.value_name})")
 
-    figure.suptitle(
-        f"Georeference validation: corr={mapping.correlation:.4f}, "
-        f"RMSE={mapping.centered_rmse_log10:.4f}"
-    )
+    figure.suptitle(f"Georeference validation: corr={mapping.correlation:.4f}, RMSE={mapping.centered_rmse_log10:.4f}")
     figure.savefig(path, dpi=200, bbox_inches="tight")
     plt.close(figure)
     return path
-
-
 
 
 def plot_generated_measurement_overlay(
@@ -487,8 +469,7 @@ def plot_generated_measurement_overlay(
         label="measured intrinsic permeability",
     )
     ax.set_title(
-        "Generated permeability with measured values overlaid\n"
-        "raster and markers share one log10(k) color scale"
+        "Generated permeability with measured values overlaid\nraster and markers share one log10(k) color scale"
     )
     ax.set_xlabel("projected x [m]")
     ax.set_ylabel("projected y [m]")
@@ -664,8 +645,7 @@ def plot_generated_permeability_comparison(
         label="difference in log10(k / m²)",
     )
     figure.suptitle(
-        "Permeability realization fidelity comparison\n"
-        "shared robust scale covers training and measured intrinsic k"
+        "Permeability realization fidelity comparison\nshared robust scale covers training and measured intrinsic k"
     )
     figure.savefig(path, dpi=180, bbox_inches="tight")
     plt.close(figure)

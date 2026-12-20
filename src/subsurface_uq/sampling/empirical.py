@@ -18,9 +18,7 @@ def _select_payload(payload: Any, key: str | None, source: Path) -> Any:
             return payload[key]
         if len(payload) == 1:
             return next(iter(payload.values()))
-        raise ValueError(
-            f"{source} contains multiple arrays/tensors; specify an explicit key"
-        )
+        raise ValueError(f"{source} contains multiple arrays/tensors; specify an explicit key")
     if key is not None:
         raise ValueError(f"a key was supplied but {source} does not contain a mapping")
     return payload
@@ -50,10 +48,7 @@ def load_empirical_fields(path: str | Path, *, key: str | None = None) -> Array:
         except TypeError:
             payload = torch.load(source, map_location="cpu")
     else:
-        raise ValueError(
-            f"unsupported empirical-field format {source.suffix!r}; "
-            "expected .npy, .npz, .pt or .pth"
-        )
+        raise ValueError(f"unsupported empirical-field format {source.suffix!r}; expected .npy, .npz, .pt or .pth")
 
     selected = _select_payload(payload, key, source)
     if isinstance(selected, torch.Tensor):
@@ -77,9 +72,7 @@ class EmpiricalPermeabilitySampler:
     def __post_init__(self) -> None:
         values = np.asarray(self.fields)
         if values.ndim != 3:
-            raise ValueError(
-                f"fields must have shape [N,H,W], got {tuple(values.shape)}"
-            )
+            raise ValueError(f"fields must have shape [N,H,W], got {tuple(values.shape)}")
         if values.shape[0] == 0:
             raise ValueError("the empirical ensemble must contain at least one field")
         if self.batch_size <= 0:
@@ -99,7 +92,7 @@ class EmpiricalPermeabilitySampler:
         batch_size: int = 1,
         require_positive: bool = True,
         copy_batches: bool = False,
-    ) -> "EmpiricalPermeabilitySampler":
+    ) -> EmpiricalPermeabilitySampler:
         return cls(
             load_empirical_fields(path, key=key),
             batch_size=batch_size,
@@ -109,7 +102,8 @@ class EmpiricalPermeabilitySampler:
 
     @property
     def field_shape(self) -> tuple[int, int]:
-        return tuple(int(value) for value in self.fields.shape[1:])
+        h, w = self.fields.shape[1:]
+        return int(h), int(w)
 
     def __len__(self) -> int:
         return int(self.fields.shape[0])

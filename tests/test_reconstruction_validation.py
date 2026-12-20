@@ -5,7 +5,7 @@ import pytest
 from scipy.special import ndtri
 import yaml
 
-from subsurface_uq.experiments.measurement_density import run
+from subsurface_uq.experiments.legacy.measurement_density import run
 from subsurface_uq.sampling.gstools_reference import GSToolsReferenceSpec
 from subsurface_uq.sampling.measurement_density import coverage_locations, native_ensembles
 from subsurface_uq.validation.reconstruction import (
@@ -113,7 +113,7 @@ def test_validated_multidesign_pipeline_and_input_prediction_recovery(tmp_path):
     assert model.calls == 17
     before = {str(p): p.stat().st_mtime_ns for p in output.rglob("permeability_ensemble.npy")}
     # Exercise input recovery directly; completed arrays are verified/reused.
-    from subsurface_uq.experiments.measurement_density import load_config, prepare_inputs
+    from subsurface_uq.experiments.legacy.measurement_density import load_config, prepare_inputs
     src, cfg, refs = load_config(source)
     prepare_inputs(src, cfg, refs, output, result)
     assert before == {str(p): p.stat().st_mtime_ns for p in output.rglob("permeability_ensemble.npy")}
@@ -169,7 +169,7 @@ def test_changing_only_test_truth_changes_scores_but_not_selection(tmp_path):
 
 def test_unavailable_large_budget_is_reported_without_reselecting(tmp_path, monkeypatch):
     source, _ = _validated_config(tmp_path)
-    from subsurface_uq.experiments import measurement_density_validation as module
+    from subsurface_uq.experiments.legacy import measurement_density_validation as module
     original = module.predict_points
     def fail_large(shape, spec, indices, readings, queries, **kwargs):
         if len(indices) == 10:
