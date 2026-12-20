@@ -2,6 +2,7 @@
 length, nested LHS, pooled QRF quantiles and the pixel-wise QRF."""
 from __future__ import annotations
 
+import json
 import numpy as np
 import pytest
 
@@ -142,3 +143,46 @@ def test_thesis_registry_and_cli(capsys, tmp_path):
     np.savez(path, multi_indices=model.multi_indices_, coefficients=model.coefficients_)
     assert main(["run", "E2", str(path), "--out", str(tmp_path / "out")]) == 0
     assert (tmp_path / "out" / "sobol.json").exists()
+
+
+def _write_toy_ensemble(folder, n, rng):
+    grid, lk, t = _toy_ensemble(n, rng)
+    (folder / "ensemble").mkdir(parents=True)
+    for i in range(n):
+        np.savez(folder / "ensemble" / f"{i:04d}.npz", log10k=lk[i].astype(np.float32), T=t[i])
+    return grid
+
+
+def test_e4_pixel_qrf_runs_end_to_end_on_a_toy_ensemble(tmp_path):
+    from subsurface_uq.thesis import e4_pixel_qrf
+
+    grid = _write_toy_ensemble(tmp_path / "ens", 60, np.random.default_rng(5))
+    out = tmp_path / "e4"
+    window = [str(v) for v in grid.window]
+    code = e4_pixel_qrf.main([
+        "--ensemble", str(tmp_path / "ens"), "--out", str(out), "--budgets", "10", "--repetitions", "1",
+        "--n-truth", "30", "--mixture-fields", "8", "--taus", "0.1", "0.5", "0.9", "--threshold", "0.5",
+        "--background", "10.0", "--pixels-per-run", "60", "--n-estimators", "10", "--pixel-chunk", "40",
+        "--window", *window, "--pump", *map(str, grid.pump), "--output-origin", "0", "0", "--threads", "1"])
+    assert code == 0
+    result = json.loads((out / "results.json").read_text(encoding="utf-8"))
+    methods = {row["method"] for row in result["summary"]}
+    assert methods == {"empirical", "qrf"}
+    # The toy plume starts at the --pump cell and runs down the rows, so its
+    # length must be positive; with the module default pump it would be 0.
+    assert result["plume_length_truth_m"]["q50"] > 0.0
+    assert (tmp_path / "e4.zip").is_file()
+
+
+def test_e2_thesis_config_matches_the_e4_input_law():
+    from pathlib import Path
+
+    from subsurface_uq.rq1.config import load_rq1_config
+    from subsurface_uq.thesis import EXPERIMENTS
+
+    assert "configs/rq1.thesis.yaml" in EXPERIMENTS["E2"].command
+    config = load_rq1_config(Path(__file__).resolve().parents[1] / "configs" / "rq1.thesis.yaml")
+    assert config.covariance_model == "gaussian"
+    assert config.mean_log10_k == pytest.approx(-9.634508325645072)
+    assert config.std_log10_k == pytest.approx(0.5197386150718087)
+    assert len(config.observations) == 4

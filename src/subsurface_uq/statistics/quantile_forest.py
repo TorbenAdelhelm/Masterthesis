@@ -11,10 +11,11 @@ correlated residuals. Use ``score_quantiles`` or ``accuracy_plot`` on held-out
 control data before trusting the intervals: calibration is an empirical
 property, not guaranteed.
 """
+
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Sequence
 
 import numpy as np
 from scipy import sparse
@@ -67,7 +68,7 @@ def _as_features(x: Array, *, name: str = "x") -> Array:
     return values
 
 
-def _as_probabilities(probs: float | Sequence[float]) -> Array:
+def _as_probabilities(probs: float | Sequence[float] | Array) -> Array:
     values = np.atleast_1d(np.asarray(probs, dtype=float))
     if values.ndim != 1 or values.size == 0:
         raise ValueError("probabilities must be a non-empty scalar or 1-D sequence")
@@ -114,13 +115,19 @@ class QuantileRegressionForest:
     def is_fitted(self) -> bool:
         return self._forest is not None
 
-    def fit(self, x: Array, y: Array) -> "QuantileRegressionForest":
+    @property
+    def feature_importances_(self) -> Array:
+        """Impurity-based feature importances of the underlying forest."""
+        if self._forest is None:
+            raise ValueError("fit must be called before reading feature importances")
+        return np.asarray(self._forest.feature_importances_)
+
+    def fit(self, x: Array, y: Array) -> QuantileRegressionForest:
         try:
             from sklearn.ensemble import RandomForestRegressor
         except ImportError as error:  # pragma: no cover - depends on environment
             raise ImportError(
-                "QuantileRegressionForest requires scikit-learn; "
-                'install it with `pip install -e ".[qrf]"`'
+                'QuantileRegressionForest requires scikit-learn; install it with `pip install -e ".[qrf]"`'
             ) from error
 
         features = _as_features(x)
@@ -169,9 +176,7 @@ class QuantileRegressionForest:
         features = _as_features(x)
         assert self._forest is not None
         if features.shape[1] != self._forest.n_features_in_:
-            raise ValueError(
-                f"expected {self._forest.n_features_in_} features, got {features.shape[1]}"
-            )
+            raise ValueError(f"expected {self._forest.n_features_in_} features, got {features.shape[1]}")
         return features
 
     def _chunks(self, features: Array):
@@ -201,7 +206,7 @@ class QuantileRegressionForest:
             out[block] = weights @ self._y_sorted
         return out
 
-    def predict_quantiles(self, x: Array, probs: float | Sequence[float]) -> Array:
+    def predict_quantiles(self, x: Array, probs: float | Sequence[float] | Array) -> Array:
         """Conditional quantiles ``inf{z : F(z|x) >= p}``, shape [M,len(probs)].
 
         The infimum runs over training responses with positive weight, so ``p = 0``
@@ -221,9 +226,7 @@ class QuantileRegressionForest:
                 out[block.start + row] = self._y_sorted[weights.indices[low:high][index]]
         return out
 
-    def predict_pooled_quantiles(
-        self, x: Array, groups: Array, probs: float | Sequence[float]
-    ) -> Array:
+    def predict_pooled_quantiles(self, x: Array, groups: Array, probs: float | Sequence[float] | Array) -> Array:
         """Quantiles of equally weighted mixtures of conditional distributions.
 
         Rows with the same ``groups`` label (integers ``0..G-1``) are pooled:
@@ -246,7 +249,8 @@ class QuantileRegressionForest:
         for block, weights in self._chunks(features):
             rows = labels[block]
             indicator = sparse.csr_matrix(
-                (1.0 / counts[rows], (rows, np.arange(rows.size))), shape=(n_groups, rows.size))
+                (1.0 / counts[rows], (rows, np.arange(rows.size))), shape=(n_groups, rows.size)
+            )
             part = indicator @ weights
             pooled = part if pooled is None else pooled + part
         pooled = sparse.csr_matrix(pooled)
@@ -292,7 +296,8 @@ def g_statistic(levels: Array, observed: Array) -> float:
     xi = np.asarray(observed, dtype=float)
     if p.ndim != 1 or p.shape != xi.shape or p.size < 2 or np.any(np.diff(p) <= 0):
         raise ValueError("levels must be strictly increasing and match observed")
-    integrate = getattr(np, "trapezoid", None) or np.trapz
+    # NumPy >= 2.0 has trapezoid; trapz was removed in 2.4.
+    integrate = np.trapezoid if hasattr(np, "trapezoid") else np.trapz  # type: ignore[attr-defined]
     weight = np.where(xi >= p, 1.0, 0.0) * 3.0 - 2.0
     return float(1.0 - integrate(weight * (xi - p), p))
 
