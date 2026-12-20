@@ -6,10 +6,10 @@ Run the following from the repository root in the project Python environment. Th
 $raw = 'data/Trainingsdaten/dataset_100hp_giant_real_fixP0_0025'
 $book = (Get-ChildItem 'data/Messdaten/*/kf_werte_190201.xlsx').FullName
 $out = 'run_output/run_recovery'
-python -m subsurface_uq.experiments.run_recovery baseline --out $out --raw $raw
-python -m subsurface_uq.experiments.run_recovery inputs --out $out --workbook $book
-python -m subsurface_uq.experiments.run_recovery predictions --out $out
-python -m subsurface_uq.experiments.run_recovery_scores --out $out
+python -m subsurface_uq.experiments.legacy.run_recovery baseline --out $out --raw $raw
+python -m subsurface_uq.experiments.legacy.run_recovery inputs --out $out --workbook $book
+python -m subsurface_uq.experiments.legacy.run_recovery predictions --out $out
+python -m subsurface_uq.experiments.legacy.run_recovery_scores --out $out
 python -m subsurface_uq.visualization.run_recovery --out $out
 ```
 
@@ -26,7 +26,7 @@ Directional increments cover 5, 50 and 250 m in native row and column coordinate
 The original SITE_2 and SITE_3 windows lack their own documented PFLOTRAN operating decks. The three selected fields are used as controlled permeability substitutions into the same RUN_4 geometry with its 100 pumps. This permits an exact solver/surrogate input pairing once a compatible PFLOTRAN installation is available. The numerical labels from the earlier single-pump study belong to different operating conditions.
 
 ```powershell
-python -m subsurface_uq.experiments.recovery_solver_cases prepare --raw $raw --out "$out/solver_cases"
+python -m subsurface_uq.experiments.legacy.recovery_solver_cases prepare --raw $raw --out "$out/solver_cases"
 ```
 
 Each of `SITE_2_exact`, `SITE_2_residual` and `SITE_3_exact` contains a self-contained deck, the first permeability draw written in the archive's explicit one-based Cell Id order, its matched `lgcnn_C.npy`, and `case.json` with fingerprints. The preparation round-trips the historical input against its native permeability array before substituting the draw, then checks every substituted value in disk order. No historical output is copied into these folders.
@@ -34,7 +34,7 @@ Each of `SITE_2_exact`, `SITE_2_residual` and `SITE_3_exact` contains a self-con
 On a system with a compatible thermal-hydrologic PFLOTRAN build, run the three cases separately from inside their respective directories. An example launch is `mpiexec -n 8 pflotran -pflotranin pflotran.in`. Choose ranks for the available system. These are native 6,553,600-cell simulations. The original RUN_4 log records 53 hours on its original setup. After the new outputs exist, score them from the repository root:
 
 ```powershell
-python -m subsurface_uq.experiments.recovery_solver_cases score --out "$out/solver_cases"
+python -m subsurface_uq.experiments.legacy.recovery_solver_cases score --out "$out/solver_cases"
 ```
 
 The scoring command verifies case fingerprints and the simulated permeability, requires the 27.5-year temperature group, and writes the new same-input temperature errors to each case's `solver_scores.json`.

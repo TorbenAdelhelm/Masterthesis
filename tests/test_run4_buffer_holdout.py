@@ -1,6 +1,6 @@
 import numpy as np
 
-from subsurface_uq.experiments.run4_buffer_holdout import Wells, geometry, splits
+from subsurface_uq.experiments.legacy.run4_buffer_holdout import Wells, geometry, splits
 
 
 def test_distance_in_projected_metres_including_outside_corners():

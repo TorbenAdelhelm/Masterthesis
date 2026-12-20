@@ -7,7 +7,7 @@ The current PCE plotting support is intentionally small and run-oriented. It doe
 Add `--plots-dir` to the existing release25 Perlin PCE command:
 
 ```bash
-python -m subsurface_uq.experiments.release25_perlin_pce \
+python -m subsurface_uq.experiments.legacy.release25_perlin_pce \
   --release25-repo external/release25-repo/Heat-Plume-Prediction \
   --cnn1-dir models/LGCNN_step1_randomK \
   --cnn2-dir models/LGCNN_step3_randomK \

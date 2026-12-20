@@ -95,11 +95,11 @@ paths such as `"D:/datasets/..."`.
 Before a long reconstruction run, the CLI can be checked with
 
 ```bash
-python -m subsurface_uq.experiments.historical_realistic_reconstruction --help
+python -m subsurface_uq.experiments.legacy.historical_realistic_reconstruction --help
 ```
 
 The equivalent installed console command is
-`subsurface-uq-historical-realistic-reconstruction`, but it requires the editable
+`python -m subsurface_uq.experiments.legacy.historical_realistic_reconstruction`, but it requires the editable
 installation above to have been refreshed after the command was added to
 `pyproject.toml`.
 
@@ -108,7 +108,7 @@ installation above to have been refreshed after the command was added to
 Run against the local DaRUS-5065 directory:
 
 ```bash
-python -m subsurface_uq.experiments.historical_realistic_reconstruction \
+python -m subsurface_uq.experiments.legacy.historical_realistic_reconstruction \
   --dataset-root "data/Trainingsdaten/dataset_100hp_giant_real_fixP0_0025" \
   --parent-hydraulic-conductivity-tif "C:/path/to/Hydraulic_conductivity_20m_resolution.tif" \
   --require-exact-parent-checksum \
@@ -146,14 +146,14 @@ can now be compared directly with the exact parent field without first fitting a
 100 m reference-map alignment:
 
 ```bash
-python -m subsurface_uq.experiments.parent_measurement_audit \
+python -m subsurface_uq.experiments.legacy.parent_measurement_audit \
   --parent-hydraulic-conductivity-tif "C:/path/to/Hydraulic_conductivity_20m_resolution.tif" \
   --measurements "C:/path/to/kf_werte_190201.xlsx" \
   --output-dir run_output/realistic_k/parent_measurements
 ```
 
 The equivalent installed console command is
-`subsurface-uq-parent-measurement-audit`.
+`python -m subsurface_uq.experiments.legacy.parent_measurement_audit`.
 
 The default semantic filters remain
 

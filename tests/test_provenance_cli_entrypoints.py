@@ -20,7 +20,7 @@ def _run_module_help(module: str) -> str:
 
 def test_historical_reconstruction_module_help_is_invokable():
     output = _run_module_help(
-        "subsurface_uq.experiments.historical_realistic_reconstruction"
+        "subsurface_uq.experiments.legacy.historical_realistic_reconstruction"
     )
     assert "--dataset-root" in output
     assert "--parent-hydraulic-conductivity-tif" in output
@@ -29,32 +29,23 @@ def test_historical_reconstruction_module_help_is_invokable():
 
 
 def test_parent_measurement_audit_module_help_is_invokable():
-    output = _run_module_help("subsurface_uq.experiments.parent_measurement_audit")
+    output = _run_module_help("subsurface_uq.experiments.legacy.parent_measurement_audit")
     assert "--parent-hydraulic-conductivity-tif" in output
     assert "--measurements" in output
     assert "--output-dir" in output
 
 
-def test_pyproject_registers_provenance_console_scripts():
+def test_legacy_studies_have_no_console_scripts():
     pyproject = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(
         encoding="utf-8"
     )
-    assert (
-        'subsurface-uq-historical-realistic-reconstruction = '
-        '"subsurface_uq.experiments.historical_realistic_reconstruction:main"'
-        in pyproject
-    )
-    assert (
-        'subsurface-uq-parent-measurement-audit = '
-        '"subsurface_uq.experiments.parent_measurement_audit:main"'
-        in pyproject
-    )
+    assert "experiments.legacy." not in pyproject
+    assert 'subsurface-uq-thesis = "subsurface_uq.thesis.cli:main"' in pyproject
 
 
 def test_installed_provenance_console_scripts_resolve_and_show_help():
     for command in (
-        "subsurface-uq-historical-realistic-reconstruction",
-        "subsurface-uq-parent-measurement-audit",
+        "subsurface-uq-thesis",
         "subsurface-uq-reference-field-permeability",
         "subsurface-uq-reference-scenarios",
         "subsurface-uq-reference-kl-sensitivity",

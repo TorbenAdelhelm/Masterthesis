@@ -9,8 +9,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import yaml
 
-from ..sampling.darus_real import load_release25_raw_permeability_run
-from ..sampling.geospatial import (
+from ...sampling.darus_real import load_release25_raw_permeability_run
+from ...sampling.geospatial import (
     LGCNNDomainGeoreference,
     infer_lgcnn_domain_georeference,
     load_reference_permeability_surface,
@@ -18,12 +18,12 @@ from ..sampling.geospatial import (
     orient_raw_field,
     summarize_georeference_sweep,
 )
-from ..sampling.munich_measurements import (
+from ...sampling.munich_measurements import (
     hydraulic_conductivity_to_intrinsic_permeability,
     load_munich_hydraulic_conductivity_measurements,
     load_reference_horizontal_grid,
 )
-from ..sampling.training_provenance import (
+from ...sampling.training_provenance import (
     RealisticRunMetadata,
     discover_realistic_runs,
     load_realistic_run_metadata,

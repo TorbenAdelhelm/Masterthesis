@@ -10,9 +10,9 @@ import tempfile
 import numpy as np
 from filelock import FileLock
 
-from .localized_scan import atomic_json
-from ..io import sha256_file
-from ..surrogates.frozen_temperature import load_frozen_temperature_model
+from ..localized_scan import atomic_json
+from ...io import sha256_file
+from ...surrogates.frozen_temperature import load_frozen_temperature_model
 
 
 def temperature_run(site, dest, root, workers, arm):

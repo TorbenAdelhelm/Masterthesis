@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from subsurface_uq.experiments.release25_streamline_equivalence import (
+from subsurface_uq.experiments.legacy.release25_streamline_equivalence import (
     build_parser,
     difference_metrics,
     select_lhs_coordinates,

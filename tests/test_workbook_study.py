@@ -5,7 +5,7 @@ import numpy as np
 import openpyxl
 import pytest
 
-from subsurface_uq.experiments import workbook_study as study
+from subsurface_uq.experiments.legacy import workbook_study as study
 from subsurface_uq.sampling.munich_measurements import load_munich_hydraulic_conductivity_measurements
 from subsurface_uq.sampling.workbook_prior import fit_wells, measurement_tiles, read_grid_manifest, site_observations
 from subsurface_uq.visualization.workbook_study import render, variance_response

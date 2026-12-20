@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from subsurface_uq.experiments.training_provenance import build_parser
+from subsurface_uq.experiments.legacy.training_provenance import build_parser
 from subsurface_uq.sampling.geospatial import LGCNNDomainGeoreference
 from subsurface_uq.sampling.training_provenance import (
     discover_realistic_runs,

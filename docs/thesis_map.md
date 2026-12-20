@@ -1,0 +1,69 @@
+# Thesis map: chapters, modules and commands
+
+This page links the thesis outline to the code. Methods live in the library
+packages under `src/subsurface_uq/`. The `thesis` package maps experiments E1–E5
+(Section 10.5) to the commands that produce their results. Earlier studies that
+are outside the thesis pipeline live in `experiments/legacy/`.
+
+```bash
+subsurface-uq-thesis list          # experiments, chapters, commands and inputs
+subsurface-uq-thesis run E4 --help
+```
+
+## Methods by chapter
+
+| Chapter | Method | Module |
+| --- | --- | --- |
+| 5.1–5.2 | Gaussian random fields, covariance kernels | `sampling/kl.py`, `sampling/separable_gaussian.py`, `sampling/gstools_reference.py` |
+| 5.3–5.4 | Kriging and conditional simulation | `sampling/kriging.py`, `sampling/exact_kriging.py`, `sampling/reference_conditioning.py` |
+| 5.4 | Copula variants | `sampling/patch_copula.py` |
+| 5.5 | Karhunen–Loève expansion | `sampling/kl.py`, `sampling/bounded_kl.py` |
+| 7 | Frozen LGCNN 5080/5082 | `surrogates/frozen_temperature.py`, `surrogates/release25*.py` |
+| 8.3 | Monte Carlo | `propagation/monte_carlo.py` |
+| 8.3 | Latin hypercube, nested so every budget is an LHS | `sampling/lhs.py` |
+| 8.3 | Randomized QMC (scrambled Sobol) | `sampling/qmc.py` |
+| 8.3 | MC vs LHS vs RQMC comparison | `rq1/workflow.py` (`sampling.comparison_methods`) |
+| 8.4 | PCE with Hermite basis | `pce/regression.py`, `pce/basis.py` |
+| 8.5 | Sobol indices from PCE coefficients | `pce/sobol.py` (also written to every saved PCE result) |
+| 8.5 | HSIC dependence screen | `statistics/dependence.py` |
+| 8.6 | Plume length (streamline or connected region) | `statistics/plume.py` |
+| 8.6 | Exceedance probability, warming area, receptors | `statistics/exceedance.py`, `statistics/temperature_risk.py` |
+| 8.7 | Maps, dashboard | `visualization/` |
+| 9.3 | Quantile regression forest, G statistic, pooled quantiles | `statistics/quantile_forest.py` |
+| 9.4–9.5 | Pixel-wise QRF on ΔT, marginal quantile and exceedance maps | `statistics/pixel_qrf.py` |
+| 9.6 | Coverage, PIT, CRPS, synthetic-truth test | `statistics/calibration.py`, `experiments/controlled_field_benchmark.py` |
+
+## Experiments
+
+| Experiment | Chapters | Command | Runs where |
+| --- | --- | --- | --- |
+| E1 Baseline: released data set fields as realizations | 10.5, 11.2 | `subsurface-uq-release25` | compute machine |
+| E2 MC vs LHS vs RQMC, PCE, Sobol | 8.3–8.5, 11.2 | `subsurface-uq-release25-rq1 --config configs/rq1.example.yaml`, `subsurface-uq-release25-gaussian-pce`, then `subsurface-uq-thesis run E2 <pce.npz>` | compute machine; the Sobol step runs anywhere |
+| E3 LGCNN vs PFLOTRAN | 11.3 | `python examples/qrf_5080/pflotran_check.py run/report/pairs` | compute machine with PFLOTRAN |
+| E4 Pixel-wise QRF vs per-pixel empirical quantiles | 9.4–9.6, 11.4 | `python examples/qrf_5080/workflow.py --stage ensemble --n 1200`, then `subsurface-uq-thesis run E4 --ensemble run_output/qrf_5080` | ensemble on the compute machine; the QRF step needs no LGCNN |
+| E5 Risk products: exceedance maps, plume length | 8.6–8.7, 11.5 | part of E4 | as E4 |
+
+### E4 in detail
+
+The QRF is trained on n LGCNN runs of one borehole layout. One training row is
+one grid point of one run, and the target is ΔT = T − T_ref. T_ref is the pixel-wise
+mean (or `--reference median`) of the n runs. With `--reference-field`, a single LGCNN
+prediction on the kriging-mean field is used instead. The gap between the two
+references is reported. The marginal distribution at a grid point is the forest's
+conditional distribution averaged over `--mixture-fields` input fields. These
+fields need no LGCNN run. The truth is the per-pixel empirical distribution of
+`--n-truth` held-out runs. RMSE against the truth is reported per quantile level
+and for the exceedance map, for budgets n, against per-pixel empirical quantiles
+from the same n runs.
+
+Run time: one fit takes a few minutes with the defaults (200 trees, 100 mixture
+fields, 80 × 64 window). The default design (4 budgets × 5 repetitions) takes
+about 1–2 hours on 4 threads.
+
+## Legacy studies
+
+`subsurface_uq/experiments/legacy/` keeps the Perlin proof of concept, historical
+run recovery, training-provenance audit, Munich workbook and borehole studies,
+covariance orientation and measurement-model checks. They still run, with
+`python -m subsurface_uq.experiments.legacy.<module>`, but are no longer console
+scripts.

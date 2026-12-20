@@ -14,14 +14,14 @@ import numpy as np
 import yaml
 from filelock import FileLock
 
-from ..sampling.darus_real import load_release25_raw_permeability_run
-from ..sampling.historical_realistic import (
+from ...sampling.darus_real import load_release25_raw_permeability_run
+from ...sampling.historical_realistic import (
     HISTORICAL_HYDRAULIC_TO_PERMEABILITY_DIVISOR as DIVISOR,
     HISTORICAL_PARENT_CRS,
     load_parent_hydraulic_conductivity_tif,
 )
-from ..sampling.munich_measurements import load_munich_hydraulic_conductivity_measurements
-from ..sampling.raster_registration import register_reference
+from ...sampling.munich_measurements import load_munich_hydraulic_conductivity_measurements
+from ...sampling.raster_registration import register_reference
 
 
 def sha(path):

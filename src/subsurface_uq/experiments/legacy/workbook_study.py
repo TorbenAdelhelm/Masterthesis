@@ -11,16 +11,16 @@ from filelock import FileLock
 import numpy as np
 from threadpoolctl import threadpool_limits
 
-from .localized_scan import atomic_json, seed_for, taper_window
+from ..localized_scan import atomic_json, seed_for, taper_window
 from .workbook_sites import write_table
-from ..io import sha256_file
-from ..sampling.munich_measurements import load_munich_hydraulic_conductivity_measurements
-from ..sampling.workbook_prior import fit_wells, measurement_tiles, read_grid_manifest, site_observations
-from ..sampling.conditional_density import condition_sample_batch
-from ..sampling.controlled_fields import KnownMeanConditioner, physical_permeability
-from ..sampling.gstools_reference import GSToolsReferenceFFTSampler
-from ..surrogates.frozen_temperature import load_frozen_temperature_model
-from ..validation.measurement_model import balanced_block_folds
+from ...io import sha256_file
+from ...sampling.munich_measurements import load_munich_hydraulic_conductivity_measurements
+from ...sampling.workbook_prior import fit_wells, measurement_tiles, read_grid_manifest, site_observations
+from ...sampling.conditional_density import condition_sample_batch
+from ...sampling.controlled_fields import KnownMeanConditioner, physical_permeability
+from ...sampling.gstools_reference import GSToolsReferenceFFTSampler
+from ...surrogates.frozen_temperature import load_frozen_temperature_model
+from ...validation.measurement_model import balanced_block_folds
 
 
 def validate_wells(shape, indices, logs, local_rc, cell_m, seed, block_m, *, kernel="exponential", require_spatial=False):
@@ -179,7 +179,7 @@ def run_case(args, data, qc, name, grid, destination):
                     grid=args.grid, taper=args.taper, levels=args.levels, holdout_block_m=args.block_m,
                     site_geometry=grid, geometry_manifest_sha256=args.geometry_digest,
                     implementation_sha256=sha256_file(Path(__file__)),
-                    fitting_code_sha256=sha256_file(Path(__file__).parents[1]/"sampling"/"workbook_prior.py"),
+                    fitting_code_sha256=sha256_file(Path(__file__).parents[2]/"sampling"/"workbook_prior.py"),
                     workers=args.workers, save_draws=args.save_draws, status=status, model=model.metadata if model else None)
     if destination.exists():
         saved = json.loads((destination / "result.json").read_text())

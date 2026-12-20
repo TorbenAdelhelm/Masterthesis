@@ -13,11 +13,11 @@ from scipy.linalg import cho_solve
 from scipy.special import ndtri
 from threadpoolctl import threadpool_limits
 
-from .localized_scan import atomic_json, seed_for
-from ..io import sha256_file
-from ..sampling.borehole_residual import BoreholeLaw, fit_residual_law
-from ..sampling.controlled_fields import physical_permeability
-from ..sampling.gstools_reference import GSToolsReferenceFFTSampler, GSToolsReferenceSpec
+from ..localized_scan import atomic_json, seed_for
+from ...io import sha256_file
+from ...sampling.borehole_residual import BoreholeLaw, fit_residual_law
+from ...sampling.controlled_fields import physical_permeability
+from ...sampling.gstools_reference import GSToolsReferenceFFTSampler, GSToolsReferenceSpec
 
 
 def exact_law(mean, sd, spec):
@@ -99,7 +99,7 @@ def run_site(site, dest, workers):
             not settings["require_spatial"] or len(set(parent["seeds"])) < 2):
         raise ValueError(f"Expected a measured-only spatial Gaussian ensemble at {site}")
     origin = sha256_file(site/"result.json")
-    implementation = {p.name:sha256_file(p) for p in (Path(__file__), Path(__file__).parents[1]/"sampling/borehole_residual.py")}
+    implementation = {p.name:sha256_file(p) for p in (Path(__file__), Path(__file__).parents[2]/"sampling/borehole_residual.py")}
     dest.parent.mkdir(parents=True, exist_ok=True)
     with FileLock(str(dest)+".lock"), threadpool_limits(limits=1, user_api="blas"):
         if dest.exists():

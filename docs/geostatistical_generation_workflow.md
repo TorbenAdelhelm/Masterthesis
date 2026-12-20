@@ -24,7 +24,7 @@ The support profiler therefore has two legitimate modes:
 Git Bash, unresolved-membership mode:
 
 ```bash
-python -m subsurface_uq.experiments.real_k_training_support \
+python -m subsurface_uq.experiments.legacy.real_k_training_support \
   --dataset-root "C:/path/to/dataset_100hp_giant_real_fixP0_0025" \
   --permeability-convention historical-training \
   --diagnostic-factor 8 \

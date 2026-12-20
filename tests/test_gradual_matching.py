@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from subsurface_uq.experiments.gradual_matching import anchor_field, scan_path
-from subsurface_uq.experiments.refine_matching import refine_joint
+from subsurface_uq.experiments.legacy.gradual_matching import anchor_field, scan_path
+from subsurface_uq.experiments.legacy.refine_matching import refine_joint
 from subsurface_uq.sampling.borehole_residual import BoreholeLaw
 from subsurface_uq.sampling.gstools_reference import GSToolsReferenceSpec
 

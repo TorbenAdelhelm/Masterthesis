@@ -10,7 +10,7 @@ import numpy as np
 from scipy import ndimage, stats
 
 from .run_recovery import RUNS
-from ..validation.temperature import center_crop_2d
+from ...validation.temperature import center_crop_2d
 
 PLUME_C=11.1  # 0.5 degrees above the historical 10.6 C background
 CELL_KM2=.005**2

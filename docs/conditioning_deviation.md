@@ -45,7 +45,7 @@ From the repository root in Git Bash:
 python -m pip install -e ".[geostat]"
 export PYTHONPATH=src
 export OPENBLAS_NUM_THREADS=8 OMP_NUM_THREADS=8 MKL_NUM_THREADS=8
-python -m subsurface_uq.experiments.conditioning_deviation \
+python -m subsurface_uq.experiments.legacy.conditioning_deviation \
   --config configs/conditioning_deviation.native.yaml \
   --output-dir run_output/conditioning_deviation_native_001
 ```

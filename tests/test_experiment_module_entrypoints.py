@@ -9,11 +9,11 @@ import pytest
 @pytest.mark.parametrize(
     "module, expected_option",
     [
-        ("subsurface_uq.experiments.release25_perlin", "--n-samples"),
-        ("subsurface_uq.experiments.release25_perlin_pce", "--n-train"),
+        ("subsurface_uq.experiments.legacy.release25_perlin", "--n-samples"),
+        ("subsurface_uq.experiments.legacy.release25_perlin_pce", "--n-train"),
         ("subsurface_uq.experiments.release25_grf_mc", "--mean-log10-k"),
         (
-            "subsurface_uq.experiments.release25_streamline_equivalence",
+            "subsurface_uq.experiments.legacy.release25_streamline_equivalence",
             "--sample-indices",
         ),
     ],
@@ -36,11 +36,11 @@ def test_experiment_module_help_is_executable(module: str, expected_option: str)
 
 
 @pytest.mark.parametrize("module, option", [
-    ("subsurface_uq.experiments.borehole_locations", "--workbook"),
-    ("subsurface_uq.experiments.covariance_orientation", "--flow-angle-deg"),
+    ("subsurface_uq.experiments.legacy.borehole_locations", "--workbook"),
+    ("subsurface_uq.experiments.legacy.covariance_orientation", "--flow-angle-deg"),
     ("subsurface_uq.experiments.patch_variance", "--variance-levels"),
     ("subsurface_uq.experiments.quantile_forest_uq", "--min-samples-leaf"),
-    ("subsurface_uq.experiments.real_k_training_support", "--dataset-root"),
+    ("subsurface_uq.experiments.legacy.real_k_training_support", "--dataset-root"),
     ("subsurface_uq.experiments.reference_field_permeability", "--distribution-target"),
     ("subsurface_uq.experiments.reference_field_diagnostics", "--generated-fields"),
     ("subsurface_uq.experiments.reference_scenarios", "--config"),

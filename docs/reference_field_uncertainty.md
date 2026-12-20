@@ -123,7 +123,7 @@ already be converted and aligned.
 ## Reproduce the local-data validation
 
 ```bash
-python -m subsurface_uq.experiments.reference_field_validation \
+python -m subsurface_uq.experiments.legacy.reference_field_validation \
   --dataset-root "data/Trainingsdaten/dataset_100hp_giant_real_fixP0_0025" \
   --reference-runs RUN_1 RUN_2 RUN_3 \
   --parent-tif "data/tiffs/originals/Hydraulic_conductivity_20m_resolution.tif" \

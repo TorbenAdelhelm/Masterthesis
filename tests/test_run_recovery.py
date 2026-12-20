@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from subsurface_uq.experiments.recovery_solver_cases import deck_files
-from subsurface_uq.experiments.run_recovery_scores import temperature_metrics
+from subsurface_uq.experiments.legacy.recovery_solver_cases import deck_files
+from subsurface_uq.experiments.legacy.run_recovery_scores import temperature_metrics
 from subsurface_uq.sampling.gstools_reference import GSToolsReferenceSpec
 from subsurface_uq.sampling.separable_gaussian import SeparableGaussianSampler
 

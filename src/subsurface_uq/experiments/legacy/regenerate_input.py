@@ -11,10 +11,10 @@ from pathlib import Path
 import uuid
 import numpy as np
 
-from ..io import sha256_file
-from ..sampling.gstools_reference import GSToolsReferenceSpec
-from . import controlled_field_benchmark as b
-from .compact_fields import generator_sources,numerical_runtime,make_batch,_cleanup
+from ...io import sha256_file
+from ...sampling.gstools_reference import GSToolsReferenceSpec
+from .. import controlled_field_benchmark as b
+from ..compact_fields import generator_sources,numerical_runtime,make_batch,_cleanup
 
 
 def regenerate(study_dir,profile,n_measurements,sample_index,output_field,*,trial=0,design='balanced-000'):

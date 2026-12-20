@@ -9,9 +9,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import yaml
 
-from ..sampling.darus_real import load_release25_raw_permeability_run
-from ..sampling.geospatial import RAW_TO_GEO_TRANSFORMS, orient_raw_field
-from ..sampling.historical_realistic import (
+from ...sampling.darus_real import load_release25_raw_permeability_run
+from ...sampling.geospatial import RAW_TO_GEO_TRANSFORMS, orient_raw_field
+from ...sampling.historical_realistic import (
     HISTORICAL_GENERATOR_BRANCH,
     HISTORICAL_GENERATOR_COMMIT,
     HISTORICAL_GENERATOR_REPOSITORY,
@@ -23,7 +23,7 @@ from ..sampling.historical_realistic import (
     load_parent_hydraulic_conductivity_tif,
     reconstruct_historical_training_permeability,
 )
-from ..sampling.training_provenance import (
+from ...sampling.training_provenance import (
     discover_realistic_runs,
     load_realistic_run_metadata,
 )

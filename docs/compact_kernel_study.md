@@ -174,7 +174,7 @@ contract, batch settings, numerical versions and generator-source hashes.
 For example, regenerate global sample index 137 (the 138th draw):
 
 ```bash
-subsurface-uq-regenerate-input \
+python -m subsurface_uq.experiments.legacy.regenerate_input \
   --study-dir run_output/kernel_study_compact/RUN_4 \
   --profile RUN_4_gaussian \
   --n-measurements 128 \

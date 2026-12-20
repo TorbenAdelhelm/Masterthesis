@@ -9,17 +9,17 @@ from typing import Mapping
 import numpy as np
 import torch
 
-from ..io import git_head, runtime_versions, sha256_file
-from ..pce import latin_hypercube_uniform_design
-from ..sampling import (
+from ...io import git_head, runtime_versions, sha256_file
+from ...pce import latin_hypercube_uniform_design
+from ...sampling import (
     RELEASE25_PERLIN_DEFAULT_SEED,
     RELEASE25_PERLIN_FREQUENCY,
     RELEASE25_PERLIN_K_MAX,
     RELEASE25_PERLIN_K_MIN,
     PerlinCoordinatePermeabilityMap,
 )
-from ..surrogates.bounded_streamlines import BoundedStreamlineFactory
-from ..surrogates.release25_runtime import Release25Runtime
+from ...surrogates.bounded_streamlines import BoundedStreamlineFactory
+from ...surrogates.release25_runtime import Release25Runtime
 
 Array = np.ndarray
 EQUIVALENCE_SCHEMA_VERSION = 1
@@ -338,7 +338,7 @@ def main() -> None:
         for quantity, quantity_metrics in metrics.items()
     }
 
-    project_root = Path(__file__).resolve().parents[3]
+    project_root = Path(__file__).resolve().parents[4]
     metadata = {
         "schema_version": EQUIVALENCE_SCHEMA_VERSION,
         "experiment": "release25_bounded_streamline_equivalence",

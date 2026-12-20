@@ -36,7 +36,7 @@ so the comparison is fully reproducible.
 From the repository root:
 
 ```bash
-python -m subsurface_uq.experiments.release25_streamline_equivalence \
+python -m subsurface_uq.experiments.legacy.release25_streamline_equivalence \
   --release25-repo external/release25-repo/Heat-Plume-Prediction \
   --cnn1-dir models/LGCNN_step1_randomK \
   --cnn2-dir models/LGCNN_step3_randomK \
@@ -53,7 +53,7 @@ python -m subsurface_uq.experiments.release25_streamline_equivalence \
 ```
 
 The equivalent installed command is
-`subsurface-uq-release25-streamline-equivalence`.
+`python -m subsurface_uq.experiments.legacy.release25_streamline_equivalence`.
 
 ## Quantities compared
 

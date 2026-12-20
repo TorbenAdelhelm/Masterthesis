@@ -8,6 +8,8 @@ LGCNN surrogates, conditional permeability models and tools for comparing predic
 
 | Goal | Start here | Required inputs |
 | --- | --- | --- |
+| Find the code and command behind a thesis chapter or experiment (E1–E5) | [Thesis map](docs/thesis_map.md) and `subsurface-uq-thesis list` | Depends on the experiment |
+| Model the per-pixel LGCNN output distribution with a QRF on ΔT | [Thesis map, E4](docs/thesis_map.md#e4-in-detail) | An LGCNN ensemble from `examples/qrf_5080/workflow.py` |
 | Test a PFLOTRAN installation or run a small pump layout | [PFLOTRAN runner](examples/pflotran_5080/README.md) | NumPy, h5py and an installed solver for execution |
 | Check how far the simulation boundaries must be from two pumps | [Nested domain study](examples/pflotran_5080/domains.md) | NumPy and h5py, PFLOTRAN for new runs |
 | Diagnose flow differences and validate the 384 × 320 reference | [Reference check](examples/pflotran_5080/domains.md#is-the-384--320-reference-large-enough) | Existing first draw, PFLOTRAN for four additional runs |

@@ -9,12 +9,12 @@ import matplotlib.pyplot as plt
 import numpy as np
 import yaml
 
-from ..sampling.historical_realistic import (
+from ...sampling.historical_realistic import (
     HISTORICAL_PARENT_CRS,
     load_parent_hydraulic_conductivity_tif,
     sample_parent_hydraulic_conductivity_at_projected_points,
 )
-from ..sampling.munich_measurements import (
+from ...sampling.munich_measurements import (
     load_munich_hydraulic_conductivity_measurements,
 )
 

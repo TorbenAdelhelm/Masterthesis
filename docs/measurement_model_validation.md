@@ -187,13 +187,13 @@ gradients, universal-kriging variance, grouped geometry, held-out-value leakage,
 source/cache corruption and the separation of observation and latent uncertainty.
 
 The code and configuration are in
-`src/subsurface_uq/experiments/measurement_model_validation.py`,
+`src/subsurface_uq/experiments/legacy/measurement_model_validation.py`,
 `src/subsurface_uq/validation/measurement_model.py`, and
 `configs/measurement_model.validation.yaml`. The installed command is
-`subsurface-uq-measurement-model-validation`.
+`python -m subsurface_uq.experiments.legacy.measurement_model_validation`.
 
 ```powershell
-python -m subsurface_uq.experiments.measurement_model_validation --config configs/measurement_model.validation.yaml --output-dir run_output/measurement_model_validation_new --stage all
+python -m subsurface_uq.experiments.legacy.measurement_model_validation --config configs/measurement_model.validation.yaml --output-dir run_output/measurement_model_validation_new --stage all
 ```
 
 Stages are `plan`, `develop`, `evaluate`, `report` and `all`. Planning and `all`

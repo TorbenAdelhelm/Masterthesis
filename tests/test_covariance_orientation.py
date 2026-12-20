@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from subsurface_uq.experiments import covariance_orientation as orientation
+from subsurface_uq.experiments.legacy import covariance_orientation as orientation
 from subsurface_uq.visualization.covariance_orientation import render
 from subsurface_uq.sampling.controlled_fields import KnownMeanConditioner
 from subsurface_uq.sampling.gstools_reference import GSToolsReferenceSpec
