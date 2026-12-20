@@ -39,10 +39,10 @@ subsurface-uq-thesis run E4 --help
 | Experiment | Chapters | Command | Runs where |
 | --- | --- | --- | --- |
 | E1 Baseline: released data set fields as realizations | 10.5, 11.2 | `subsurface-uq-release25` | compute machine |
-| E2 MC vs LHS vs RQMC, PCE, Sobol | 8.3–8.5, 11.2 | `subsurface-uq-release25-rq1 --config configs/rq1.thesis.yaml`, `subsurface-uq-release25-gaussian-pce`, then `subsurface-uq-thesis run E2 <pce.npz>` | compute machine; the Sobol step runs anywhere |
+| E2 MC vs LHS vs RQMC, PCE, Sobol | 8.3–8.5, 11.2 | `subsurface-uq-release25-rq1 --config configs/rq1.thesis.yaml`, `subsurface-uq-release25-gaussian-pce --config configs/rq1.thesis.yaml --qoi roi --n-modes 24 --degree 2 --n-train 300 --n-validation 50 --output run_output/thesis/e2_pce/pce`, then `subsurface-uq-thesis run E2 run_output/thesis/e2_pce/pce.npz` | compute machine; the Sobol step runs anywhere |
 | E3 LGCNN vs PFLOTRAN | 11.3 | `python examples/qrf_5080/pflotran_check.py run/report/pairs` | compute machine with PFLOTRAN |
 | E4 Pixel-wise QRF vs per-pixel empirical quantiles | 9.4–9.6, 11.4 | `python examples/qrf_5080/workflow.py --stage ensemble --n 1200` (conditioned on 4 synthetic boreholes), then `subsurface-uq-thesis run E4 --ensemble run_output/qrf_5080`, optionally with `--reference-field run_output/qrf_5080/ensemble/reference_kriging_mean_T.npy` | ensemble on the compute machine; the QRF step needs no LGCNN |
-| E5 Risk products: exceedance maps, plume length | 8.6–8.7, 11.5 | part of E4 | as E4 |
+| E5 Risk products: exceedance maps, plume length | 8.6–8.7, 11.5 | part of E4: exceedance maps from the pixel-wise QRF; plume length from a scalar QRF on run-level k features (`plume_length_metrics.csv`) | as E4 |
 
 E2 uses `configs/rq1.thesis.yaml`: the synthetic two-pump site of E4 (prescribed
 pumps and pressure through the config's `scenario` block, no prepared RUN inputs),
@@ -53,6 +53,11 @@ of the second pump and 50 m to the side; the ROI is the E4 window.
 
 The whole pipeline also runs without weights: `python examples/quickstart/run.py`
 (conditioned sampling, Monte Carlo through an analytic stand-in, plug-in QoIs, maps).
+
+The PCE step of E2 reads input law, scenario and QoI cells from the same config.
+`--qoi roi` (mean warming over the E4 window), `receptor:I` or `field`.
+Exact conditioning on the four boreholes leaves `modes − 4` posterior coordinates;
+a degree-2 PCE on 24 modes has 231 terms, on all 70 modes 2 278 terms.
 
 ### E4 in detail
 
@@ -65,7 +70,15 @@ conditional distribution averaged over `--mixture-fields` input fields. These
 fields need no LGCNN run. The truth is the per-pixel empirical distribution of
 `--n-truth` held-out runs. RMSE against the truth is reported per quantile level
 and for the exceedance map, for budgets n, against per-pixel empirical quantiles
-from the same n runs.
+from the same n runs. The truth itself is noisy (q0.01 from 600 runs rests on
+about six values); `--truth-bootstrap` (default 100) reports its noise floor, drawn
+as a dashed line in the figures.
+
+Plume length (E5) is a joint property of the whole field, so the pixel-wise
+marginals cannot give its distribution. E4 therefore fits a scalar QRF on the n
+plume lengths with run-level k features (pump, neighbourhood, downstream line,
+window patches), mixes it over the same input fields and compares its quantiles
+with the empirical quantiles of the n plume lengths.
 
 Run time: one fit takes a few minutes with the defaults (200 trees, 100 mixture
 fields, 80 × 64 window). The default design (4 budgets × 5 repetitions) takes

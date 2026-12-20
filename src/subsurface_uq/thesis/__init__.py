@@ -45,7 +45,9 @@ EXPERIMENTS: dict[str, Experiment] = {
             "subsurface_uq.thesis.e2_sobol",
             "subsurface-uq-release25-rq1 --config configs/rq1.thesis.yaml  "
             "(sampling.comparison_methods: [MC, RQMC, LHS]); "
-            "subsurface-uq-release25-gaussian-pce ...; subsurface-uq-thesis run E2 <pce.npz>",
+            "subsurface-uq-release25-gaussian-pce --config configs/rq1.thesis.yaml --qoi roi --n-modes 24 "
+            "--degree 2 --n-train 300 --n-validation 50 --output run_output/thesis/e2_pce/pce; "
+            "subsurface-uq-thesis run E2 run_output/thesis/e2_pce/pce.npz",
             "LGCNN assets for propagation; Sobol step needs only the saved PCE .npz",
         ),
         Experiment(
@@ -73,7 +75,7 @@ EXPERIMENTS: dict[str, Experiment] = {
             "8.6-8.7, 11.5",
             "RQ3",
             "subsurface_uq.thesis.e4_pixel_qrf",
-            "part of E4 (exceedance maps, plume-length distribution in results.json)",
+            "part of E4 (exceedance maps; plume length: scalar QRF vs empirical, plume_length_metrics.csv)",
             "same as E4",
         ),
     )

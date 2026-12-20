@@ -20,6 +20,16 @@ Design
   * Metrics: RMSE over pixels against the truth per quantile level, for the whole
     window and the plume (truth mean warming above 0.1 °C); RMSE of the
     exceedance map for ``--threshold`` °C warming.
+  * Noise floor of the truth: the truth itself is estimated from ``--n-truth``
+    runs. ``--truth-bootstrap`` resamples them; the mean RMSE between a bootstrap
+    truth and the truth is the error that no method can be shown to beat. It is
+    reported per statistic and drawn as a dashed line.
+  * E5, plume length: the pixel-wise forest gives marginal laws per grid point,
+    which cannot yield the law of the plume length (it depends on all points
+    jointly). A separate scalar QRF is therefore fitted per budget on the
+    plume lengths of the n training runs, with run-level k features, and mixed
+    over the same input fields. It is compared with the empirical quantiles of
+    the n plume lengths against the truth runs (absolute error in m).
 
 Example (compute machine, after ``workflow.py --stage ensemble --n 1200``):
 
@@ -44,6 +54,7 @@ import numpy as np
 
 from ..statistics.pixel_qrf import PixelGrid, PixelQRF, empirical_quantile_maps, reference_map
 from ..statistics.plume import plume_length_connected
+from ..statistics.quantile_forest import QuantileRegressionForest
 
 # Defaults: synthetic 5080 RUN_4 two-pump layout of examples/qrf_5080 (input cells, 5 m).
 PUMP = (278, 272)
@@ -67,6 +78,62 @@ def load_ensemble(folder: Path, grid: PixelGrid) -> tuple[Array, Array, list[str
     return np.stack(logk), np.stack(windows), [f.name for f in files]
 
 
+def plume_features(log10_k: Array, grid: PixelGrid) -> Array:
+    """Run-level k features for the scalar plume-length QRF, ``[n, F]``.
+
+    k at the pump, square means around it (``grid.radii``), means along the
+    downstream centre line over 100, 200 and 400 m, and 4 x 4 patch means of the
+    output window on the input grid.
+    """
+    lk = np.asarray(log10_k, dtype=np.float64)
+    if lk.ndim != 3:
+        raise ValueError("log10_k must be [n,H,W]")
+    pr, pc = grid.pump
+    h, w = lk.shape[1:]
+    cols = [lk[:, pr, pc]]
+    for r in grid.radii:
+        cols.append(lk[:, max(pr - r, 0) : pr + r + 1, max(pc - r, 0) : pc + r + 1].mean((1, 2)))
+    direction = np.asarray(grid.flow_direction, dtype=float)
+    direction = direction / np.linalg.norm(direction)
+    for length_m in (100.0, 200.0, 400.0):
+        steps = np.arange(int(length_m / grid.cell_size_m) + 1)
+        rows = np.clip(np.rint(pr + steps * direction[0]).astype(int), 0, h - 1)
+        cs = np.clip(np.rint(pc + steps * direction[1]).astype(int), 0, w - 1)
+        cols.append(lk[:, rows, cs].mean(1))
+    r0, r1, c0, c1 = grid.window
+    win = lk[:, r0:r1, c0:c1]
+    for rb in np.array_split(np.arange(win.shape[1]), 4):
+        for cb in np.array_split(np.arange(win.shape[2]), 4):
+            cols.append(win[:, rb][:, :, cb].mean((1, 2)))
+    return np.column_stack(cols)
+
+
+def truth_noise(
+    windows: Array, taus: Array, threshold_T: float, plume: Array, lengths: Array, *, n_boot: int, seed: int
+) -> dict:
+    """Bootstrap noise floor of the truth statistics (mean RMSE of bootstrap vs. full truth)."""
+    if n_boot <= 0:
+        return {}
+    rng = np.random.default_rng(seed)
+    truth_q = empirical_quantile_maps(windows, taus)
+    truth_p = np.mean(windows > threshold_T, axis=0)
+    truth_l = np.quantile(lengths, taus)
+    acc: dict[str, list[float]] = {}
+    n = len(windows)
+    for _ in range(n_boot):
+        ids = rng.integers(0, n, n)
+        q = empirical_quantile_maps(windows[ids], taus)
+        p = np.mean(windows[ids] > threshold_T, axis=0)
+        ql = np.quantile(lengths[ids], taus)
+        for t, tau in enumerate(taus):
+            acc.setdefault(f"q{tau:g}|window", []).append(rmse(q[t], truth_q[t]))
+            acc.setdefault(f"q{tau:g}|plume", []).append(rmse(q[t], truth_q[t], plume))
+            acc.setdefault(f"plume_length_q{tau:g}|abs", []).append(abs(float(ql[t] - truth_l[t])))
+        acc.setdefault("P|window", []).append(rmse(p, truth_p))
+        acc.setdefault("P|plume", []).append(rmse(p, truth_p, plume))
+    return {key: float(np.mean(values)) for key, values in acc.items()}
+
+
 def rmse(a: Array, b: Array, mask: Array | None = None) -> float:
     diff = (a - b) if mask is None else (a - b)[..., mask]
     return float(np.sqrt(np.mean(diff**2)))
@@ -82,10 +149,10 @@ def run(args) -> dict:
     )
     logk, windows, names = load_ensemble(args.ensemble, grid)
     n_total = len(windows)
-    if n_total < args.n_truth + max(args.budgets) + args.mixture_fields // 4:
+    if n_total < args.n_truth + max(args.budgets) + args.mixture_fields:
         raise SystemExit(
-            f"{n_total} runs are too few for --n-truth {args.n_truth} plus budget {max(args.budgets)}; "
-            "lower them or extend the ensemble"
+            f"{n_total} runs are too few for --n-truth {args.n_truth} plus budget {max(args.budgets)} "
+            f"plus --mixture-fields {args.mixture_fields}; lower them or extend the ensemble"
         )
     taus = np.asarray(args.taus, dtype=float)
     threshold_T = args.background + args.threshold
@@ -95,6 +162,27 @@ def run(args) -> dict:
     truth_p = np.mean(windows[truth_ids] > threshold_T, axis=0)
     plume = windows[truth_ids].mean(0) - args.background > 0.1
     external_ref = None if args.reference_field is None else grid.output_window(np.load(args.reference_field))
+    # The pump position in window coordinates follows --pump, not the module default.
+    pump_in_window = (grid.pump[0] - grid.window[0], grid.pump[1] - grid.window[2])
+    lengths = np.asarray(
+        [
+            plume_length_connected(
+                w,
+                pump_in_window,
+                background=args.background,
+                threshold=args.threshold,
+                cell_size_m=args.cell_size_m,
+                flow_direction=grid.flow_direction,
+            )
+            for w in windows
+        ]
+    )
+    features = plume_features(logk, grid)
+    truth_l = np.quantile(lengths[truth_ids], taus)
+    noise = truth_noise(
+        windows[truth_ids], taus, threshold_T, plume, lengths[truth_ids], n_boot=args.truth_bootstrap, seed=args.seed
+    )
+    plume_rows: list[dict] = []
 
     rows, examples = [], {}
     rng = np.random.default_rng(args.seed)
@@ -102,7 +190,7 @@ def run(args) -> dict:
         for rep in range(args.repetitions):
             perm = rng.permutation(pool_ids)
             train, rest = perm[:n], perm[n:]
-            mix = rest[: args.mixture_fields] if len(rest) >= args.mixture_fields else rest
+            mix = rest[: args.mixture_fields]
             started = time.perf_counter()
             emp_q = empirical_quantile_maps(windows[train], taus)
             emp_p = np.mean(windows[train] > threshold_T, axis=0)
@@ -116,6 +204,24 @@ def run(args) -> dict:
             ).fit(logk[train], windows[train], ref)
             qrf_q = model.marginal_quantile_maps(logk[mix], taus, pixel_chunk=args.pixel_chunk)
             qrf_p = model.marginal_exceedance_map(logk[mix], threshold_T, pixel_chunk=args.pixel_chunk)
+            scalar = QuantileRegressionForest(
+                n_estimators=args.n_estimators, random_state=args.seed + rep, n_jobs=args.threads
+            ).fit(features[train], lengths[train])
+            qrf_l = scalar.predict_pooled_quantiles(features[mix], np.zeros(len(mix), dtype=int), taus)[0]
+            emp_l = np.quantile(lengths[train], taus)
+            for method, ql in (("empirical", emp_l), ("qrf", qrf_l)):
+                for t, tau in enumerate(taus):
+                    plume_rows.append(
+                        dict(
+                            budget=n,
+                            repetition=rep,
+                            method=method,
+                            statistic=f"plume_length_q{tau:g}",
+                            estimate_m=float(ql[t]),
+                            truth_m=float(truth_l[t]),
+                            abs_error_m=abs(float(ql[t] - truth_l[t])),
+                        )
+                    )
             seconds = time.perf_counter() - started
             for method, q, p in (("empirical", emp_q, emp_p), ("qrf", qrf_q, qrf_p)):
                 for t, tau in enumerate(taus):
@@ -153,26 +259,15 @@ def run(args) -> dict:
                 flush=True,
             )
 
-    # The pump position in window coordinates follows --pump, not the module default.
-    pump_in_window = (grid.pump[0] - grid.window[0], grid.pump[1] - grid.window[2])
-    plume_len = [
-        plume_length_connected(
-            w,
-            pump_in_window,
-            background=args.background,
-            threshold=args.threshold,
-            cell_size_m=args.cell_size_m,
-            flow_direction=grid.flow_direction,
-        )
-        for w in windows[truth_ids]
-    ]
     return dict(
         rows=rows,
         examples=examples,
         truth_q=truth_q,
         truth_p=truth_p,
         plume=plume,
-        plume_length_m=np.asarray(plume_len),
+        plume_length_m=lengths[truth_ids],
+        plume_rows=plume_rows,
+        truth_noise=noise,
         taus=taus,
         n_total=n_total,
         files=names,
@@ -204,6 +299,24 @@ def summarize(rows: list[dict]) -> list[dict]:
     return out
 
 
+def summarize_plume(rows: list[dict]) -> list[dict]:
+    keys = sorted({(r["budget"], r["method"], r["statistic"]) for r in rows})
+    out = []
+    for budget, method, stat in keys:
+        sel = [r for r in rows if (r["budget"], r["method"], r["statistic"]) == (budget, method, stat)]
+        out.append(
+            dict(
+                budget=budget,
+                method=method,
+                statistic=stat,
+                repetitions=len(sel),
+                mean_abs_error_m=float(np.mean([r["abs_error_m"] for r in sel])),
+                truth_m=sel[0]["truth_m"],
+            )
+        )
+    return out
+
+
 def figures(res: dict, out: Path, args) -> None:
     import matplotlib
 
@@ -219,12 +332,36 @@ def figures(res: dict, out: Path, args) -> None:
                 (s for s in summary if s["statistic"] == stat and s["method"] == method), key=lambda s: s["budget"]
             )
             ax.plot([s["budget"] for s in sel], [s["rmse_plume"] for s in sel], marker=marker, label=method)
+        floor = res["truth_noise"].get(f"{'P' if stat.startswith('P') else stat}|plume")
+        if floor:
+            ax.axhline(floor, color="grey", ls="--", lw=1, label="truth noise")
         ax.set(xscale="log", yscale="log", title=stat, xlabel="LGCNN runs n")
         ax.grid(alpha=0.3)
     np.atleast_1d(axes)[0].set_ylabel("RMSE in plume vs. truth")
     np.atleast_1d(axes)[0].legend(frameon=False)
     fig.tight_layout()
     fig.savefig(out / "rmse_vs_runs.png", dpi=170)
+    plt.close(fig)
+
+    plume_summary = summarize_plume(res["plume_rows"])
+    plume_stats = sorted({s["statistic"] for s in plume_summary})
+    fig, axes = plt.subplots(1, len(plume_stats), figsize=(3.2 * len(plume_stats), 3.2), sharex=True)
+    for ax, stat in zip(np.atleast_1d(axes), plume_stats, strict=True):
+        for method, marker in (("empirical", "o"), ("qrf", "s")):
+            sel = sorted(
+                (s for s in plume_summary if s["statistic"] == stat and s["method"] == method),
+                key=lambda s: s["budget"],
+            )
+            ax.plot([s["budget"] for s in sel], [s["mean_abs_error_m"] for s in sel], marker=marker, label=method)
+        floor = res["truth_noise"].get(f"{stat}|abs")
+        if floor:
+            ax.axhline(floor, color="grey", ls="--", lw=1, label="truth noise")
+        ax.set(xscale="log", title=stat.replace("plume_length_", "L "), xlabel="LGCNN runs n")
+        ax.grid(alpha=0.3)
+    np.atleast_1d(axes)[0].set_ylabel("mean |error| vs. truth [m]")
+    np.atleast_1d(axes)[0].legend(frameon=False)
+    fig.tight_layout()
+    fig.savefig(out / "plume_length_vs_runs.png", dpi=170)
     plt.close(fig)
 
     n_small = min(args.budgets)
@@ -279,6 +416,9 @@ def main(argv=None) -> int:
     p.add_argument("--cell-size-m", type=float, default=5.0)
     p.add_argument("--threads", type=int, default=4)
     p.add_argument("--seed", type=int, default=2026)
+    p.add_argument(
+        "--truth-bootstrap", type=int, default=100, help="Bootstrap resamples of the truth runs for its noise floor"
+    )
     args = p.parse_args(argv)
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -289,6 +429,10 @@ def main(argv=None) -> int:
         w = csv.DictWriter(f, fieldnames=list(res["rows"][0]))
         w.writeheader()
         w.writerows(res["rows"])
+    with (out / "plume_length_metrics.csv").open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(res["plume_rows"][0]))
+        w.writeheader()
+        w.writerows(res["plume_rows"])
     lengths = res["plume_length_m"]
     (out / "results.json").write_text(
         json.dumps(
@@ -299,6 +443,12 @@ def main(argv=None) -> int:
                 settings={k: str(v) for k, v in vars(args).items()},
                 summary=summary,
                 reference_gap=res["reference_gap"],
+                truth_noise=dict(
+                    bootstrap_resamples=args.truth_bootstrap,
+                    note="mean RMSE (abs. error for plume length) of a bootstrap truth vs. the truth",
+                    values=res["truth_noise"],
+                ),
+                plume_length_summary=summarize_plume(res["plume_rows"]),
                 feature_importance=res["examples"].get("importance"),
                 plume_length_truth_m=dict(
                     threshold_C=args.threshold,

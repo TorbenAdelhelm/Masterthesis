@@ -172,6 +172,22 @@ def test_e4_pixel_qrf_runs_end_to_end_on_a_toy_ensemble(tmp_path):
     # length must be positive; with the module default pump it would be 0.
     assert result["plume_length_truth_m"]["q50"] > 0.0
     assert (tmp_path / "e4.zip").is_file()
+    # Noise floor of the truth and the scalar plume-length QRF (E5).
+    noise = result["truth_noise"]["values"]
+    assert noise["q0.5|plume"] >= 0.0 and "plume_length_q0.9|abs" in noise
+    plume = {(r["method"], r["statistic"]) for r in result["plume_length_summary"]}
+    assert ("qrf", "plume_length_q0.5") in plume and ("empirical", "plume_length_q0.9") in plume
+    assert (out / "plume_length_vs_runs.png").is_file() and (out / "plume_length_metrics.csv").is_file()
+
+
+def test_e4_rejects_too_few_mixture_fields(tmp_path):
+    from subsurface_uq.thesis import e4_pixel_qrf
+
+    _write_toy_ensemble(tmp_path / "ens", 40, np.random.default_rng(6))
+    with pytest.raises(SystemExit, match="mixture-fields"):
+        e4_pixel_qrf.main(["--ensemble", str(tmp_path / "ens"), "--out", str(tmp_path / "e4"), "--budgets", "10",
+                           "--n-truth", "25", "--mixture-fields", "8", "--window", "5", "25", "4", "16",
+                           "--pump", "5", "10", "--output-origin", "0", "0"])
 
 
 def test_e2_thesis_config_matches_the_e4_input_law():
@@ -228,3 +244,41 @@ def test_rq1_builds_a_prescribed_scenario_without_prepared_inputs(monkeypatch):
     assert adapter[1][:2] == ("cnn1", "cnn2")
     assert calls["fixed"] == ([[278, 272], [298, 272]], (576, 544), 5.0)
     assert "scenario" in config.to_dict()
+
+
+def test_e2_pce_runs_from_the_thesis_config_and_feeds_sobol(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    import subsurface_uq.experiments.release25_gaussian_pce as pce_cli
+    import subsurface_uq.rq1.workflow as rq1_workflow
+    from subsurface_uq.thesis import e2_sobol
+
+    class FakeSurrogate:
+        def __init__(self, adapter, fixed, device="cpu"):
+            pass
+
+        def predict_temperature(self, k):
+            return 10.6 + 0.5 * (np.log10(k)[166:-166, 166:-166] + 9.6)
+
+        def predict_temperature_batch(self, batch):
+            return np.stack([self.predict_temperature(k) for k in batch])
+
+    monkeypatch.setattr(rq1_workflow, "_build_release25", lambda config: ("adapter", "fixed", (576, 544)))
+    monkeypatch.setattr(pce_cli, "Release25Surrogate", FakeSurrogate)
+    monkeypatch.setattr(pce_cli, "configure_release25_streamlines", lambda *a, **k: None)
+    config = Path(__file__).resolve().parents[1] / "configs" / "rq1.thesis.yaml"
+    output = tmp_path / "pce"
+    assert pce_cli.main(["--config", str(config), "--n-modes", "6", "--degree", "2", "--n-train", "30",
+                         "--n-validation", "4", "--output", str(output)]) == 0
+    saved = sorted(tmp_path.glob("pce*.npz"))
+    assert saved, list(tmp_path.iterdir())
+    with np.load(saved[0]) as data:
+        # 6 KL modes minus 4 exact boreholes leave 2 posterior coordinates.
+        assert data["multi_indices"].shape == (6, 2)
+    assert e2_sobol.main([str(saved[0]), "--out", str(tmp_path / "sobol")]) == 0
+    with pytest.raises(SystemExit):  # fewer modes than exact boreholes
+        pce_cli.main(["--config", str(config), "--n-modes", "3", "--n-train", "50", "--n-validation", "2",
+                      "--output", str(output)])
+    with pytest.raises(SystemExit):
+        pce_cli.main(["--config", str(config), "--qoi", "receptor:9", "--n-train", "5", "--n-validation", "2",
+                      "--output", str(output)])
