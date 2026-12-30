@@ -70,7 +70,8 @@ grf:
     - [194, 200, 6.910044276146892e-11]
     - [237, 234, 4.1318868416223637e-10]
   observation_std_log10_k: 0.0
-  conditioning_tolerance_log10: null
+  # Exact conditioning reproduces the boreholes to ~1e-6 (float32 fields); RQ1 stops if any sample misses by more.
+  conditioning_tolerance_log10: 1.0e-4
 
 streamlines:
   mode: bounded

@@ -68,3 +68,52 @@ def calibration_summary(scores):
         "ci_unit": "independent hidden-truth trial at this fixed scalar/layout/count; no pixel or layout pooling",
         "interpretation": "model-conditional consistency diagnostic; not empirical geological or simulator validation",
     }
+
+
+def quantile_forecast_scores(levels, quantiles, observed, *, intervals=(0.5, 0.9)):
+    """Scores of predictive distributions given as quantiles, one per observation.
+
+    ``levels [L]`` are increasing probability levels in (0, 1); ``quantiles [N, L]``
+    the predicted quantiles of observation ``i`` at those levels; ``observed [N]``.
+    Returns per-observation arrays:
+
+    * ``pit``: the predictive CDF at the observation, by linear interpolation
+      between the quantiles; an observation outside the outermost quantiles
+      gets the middle of the uncovered tail, ``levels[0] / 2`` or
+      ``(1 + levels[-1]) / 2``.
+    * ``covered_<b>``: whether the central interval of level ``b`` contains the
+      observation (its limits must be among ``levels``).
+    * ``crps``: quantile-score approximation ``2 / L * sum_l pinball_l``, which
+      converges to the CRPS for a dense, evenly spaced level grid.
+    """
+    lv = np.asarray(levels, dtype=float)
+    q = np.sort(np.asarray(quantiles, dtype=float), axis=1)
+    y = np.asarray(observed, dtype=float)
+    if lv.ndim != 1 or np.any(np.diff(lv) <= 0) or lv[0] <= 0 or lv[-1] >= 1:
+        raise ValueError("levels must be strictly increasing in (0, 1)")
+    if q.shape != (len(y), len(lv)) or not (np.all(np.isfinite(q)) and np.all(np.isfinite(y))):
+        raise ValueError("quantiles must be finite with shape [len(observed), len(levels)]")
+    below = q <= y[:, None]
+    count = below.sum(axis=1)
+    pit = np.empty(len(y))
+    for i, (row, obs, c) in enumerate(zip(q, y, count, strict=True)):
+        if c == 0:
+            pit[i] = lv[0] / 2
+        elif c == len(lv):
+            pit[i] = (1 + lv[-1]) / 2
+        else:
+            lo, hi = row[c - 1], row[c]
+            frac = 0.5 if hi == lo else (obs - lo) / (hi - lo)
+            pit[i] = lv[c - 1] + frac * (lv[c] - lv[c - 1])
+    out = {"pit": pit}
+    for b in intervals:
+        lo_level, hi_level = (1 - b) / 2, (1 + b) / 2
+        i_lo = np.flatnonzero(np.isclose(lv, lo_level))
+        i_hi = np.flatnonzero(np.isclose(lv, hi_level))
+        if not len(i_lo) or not len(i_hi):
+            raise ValueError(f"levels must contain {lo_level:g} and {hi_level:g} for the {b:g} interval")
+        out[f"covered_{b:g}"] = (q[:, i_lo[0]] <= y) & (y <= q[:, i_hi[0]])
+    diff = y[:, None] - q
+    pinball = np.maximum(lv * diff, (lv - 1) * diff)
+    out["crps"] = 2.0 * pinball.mean(axis=1)
+    return out
