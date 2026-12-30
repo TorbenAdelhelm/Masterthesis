@@ -219,9 +219,10 @@ def test_e2_thesis_config_matches_the_e4_input_law():
     try:
         import workflow
 
-        design = workflow.borehole_design(argparse.Namespace(
-            scales=[250.0, 250.0], boreholes=4, borehole_seed=1, borehole_region=[188, 388, 172, 372],
-            borehole_spacing=150.0))
+        design = workflow.InputEnsemble(argparse.Namespace(
+            prior=None, kernel=None, scales=None, log10k_mean=None, log10k_sd=None, log10k_bounds=None, no_bounds=False,
+            boreholes=4, boreholes_file=None, borehole_seed=1, borehole_region=[188, 388, 172, 372],
+            borehole_spacing=150.0, threads=1)).design
     finally:
         sys.path.pop(0)
         for name in ("workflow", "domain_study", "run"):

@@ -262,8 +262,9 @@ def build_pdf(
             f"Ensemble: {n} realizations from {args.ensemble}",
             f"Input law: {prior.describe().split('; ')[0]}",
             f"  over a Gaussian field, {prior.describe().split('; ')[1]}",
-            f"Inputs: {declared['inputs']['mode']}, {len(cells)} boreholes"
-            + (f" (source: {declared['inputs']['borehole_source']})" if len(cells) else ""),
+            f"Inputs: conditional on {len(cells)} boreholes (source: {declared['inputs']['borehole_source']})"
+            if len(cells)
+            else "Inputs: unconditional, drawn from the prior alone",
             f"Differences refer to: {args.reference} (page 9 gives the definition and the reason)",
             f"Surrogate: frozen LGCNN 5080, pumps at input cells {[tuple(int(v) for v in p) for p in pumps]}",
             f"Plume length: connected region above 1 °C from the downstream pump; it cannot exceed "
