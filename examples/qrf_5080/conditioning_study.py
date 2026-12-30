@@ -57,6 +57,8 @@ def check_baseline(folder):
     meta = json.loads(path.read_text(encoding="utf-8"))
     if meta.get("boreholes") or PermeabilityPrior.from_meta(meta) != PermeabilityPrior():
         raise SystemExit(f"--baseline {folder} is not an unconditional ensemble of the default prior")
+    if meta.get("step3_grid") != workflow.STEP3_GRID:
+        raise SystemExit(f"--baseline {folder} was computed before the plume offset fix; rerun it with workflow.py")
 
 
 def main(argv=None):
