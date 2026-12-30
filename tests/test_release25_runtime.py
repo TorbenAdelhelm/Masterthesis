@@ -101,7 +101,7 @@ def _bundle(role, model, info, input_code):
         root=Path("."),
         checkpoint=Path("model.pt"),
         info=info,
-        hparams={},
+        hparams={"depth": 1},
         input_code=input_code,
         model=model,
         normalizer=Release25Normalizer(info),
@@ -215,3 +215,25 @@ def test_standard_model_loader_uses_release25_hps_contract(tmp_path):
     (model_dir / "info.yaml").write_text(yaml.safe_dump(info), encoding="utf-8")
     with pytest.raises(ValueError, match="Labels channel order"):
         load_standard_release25_model(model_dir, repo, role="cnn1")
+
+
+def test_step3_input_is_cropped_to_the_pooling_factor():
+    shapes = []
+
+    class Record(nn.Module):
+        def forward(self, x):
+            shapes.append(tuple(x.shape[-2:]))
+            return x[:, 4:5]
+
+    info = {"Inputs": _metadata(["i", "vx", "vy", "s", "k", "so"]), "Labels": _metadata(["T"])}
+    adapter = object.__new__(Release25RuntimeAdapter)
+    adapter.cnn2 = _bundle("cnn2", Record(), info, "ixydko")
+    adapter.cnn2.hparams = {"depth": {"values": [4]}}
+    k = torch.arange(576 * 544, dtype=torch.float32).reshape(576, 544)
+    velocity, streams = torch.zeros(2, 388, 356), (torch.zeros(388, 356), torch.zeros(388, 356))
+    for aligned, shape in ((True, (384, 352)), (False, (388, 356))):
+        adapter.align_step3_grid = aligned
+        t = adapter.temperature_from_velocity(velocity, k, torch.ones_like(k), streams)
+        assert shapes[-1] == shape
+        r, c = (576 - shape[0]) // 2, (544 - shape[1]) // 2
+        torch.testing.assert_close(t[0], k[r:r + shape[0], c:c + shape[1]])

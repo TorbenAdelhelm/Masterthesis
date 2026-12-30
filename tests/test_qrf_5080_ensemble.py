@@ -118,6 +118,10 @@ def test_ensembles_from_before_the_kernel_option_can_be_resumed(tmp_path, monkey
     workflow.run_ensemble(_args(tmp_path, 4), tmp_path)
     with pytest.raises(ValueError, match="different ensemble"):
         workflow.run_ensemble(_args(tmp_path, 4, kernel="exponential"), tmp_path)
+    del meta["step3_grid"]  # as written before the plume offset fix
+    path.write_text(json.dumps(meta), encoding="utf-8")
+    with pytest.raises(ValueError, match="before the plume offset fix"):
+        workflow.run_ensemble(_args(tmp_path, 4), tmp_path)
 
 
 def test_other_prior_with_measured_boreholes_from_csv(tmp_path, monkeypatch, workflow):

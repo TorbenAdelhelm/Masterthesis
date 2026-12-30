@@ -439,6 +439,20 @@ def _center_crop(value: Tensor, target: tuple[int, int]) -> Tensor:
     return value[y0 : y0 + th, x0 : x0 + tw]
 
 
+def _pooling_aligned_shape(shape: tuple[int, int], bundle: Release25ModelBundle) -> tuple[int, int]:
+    """Largest shape inside ``shape`` that every pooling step of the U-Net divides without remainder.
+
+    UNetNoPad2 crops its skip connections centrally. If a max-pooling step drops a
+    remainder row or column, the upsampled path moves against the skip connections and
+    against the central output crop. Training patches (len_box 256) have no remainder.
+    """
+    factor = 2 ** int(_hps_value(bundle.hparams, "depth"))
+    height, width = (n - n % factor for n in shape)
+    if not height or not width:
+        raise ValueError(f"grid {shape} is smaller than the pooling factor {factor}")
+    return height, width
+
+
 @dataclass
 class Release25RuntimeAdapter:
     """Executable CNN1 -> original Step 2 -> CNN3 release25 adapter."""
@@ -448,6 +462,8 @@ class Release25RuntimeAdapter:
     release25_repo: str | Path
     random_k: bool = True
     streamline_method: str = "RK45"
+    # False reproduces the release25 pipeline, which feeds Step 3 the full Step 1 output.
+    align_step3_grid: bool = True
 
     def __post_init__(self) -> None:
         _install_release25_import_path(self.release25_repo)
@@ -487,6 +503,22 @@ class Release25RuntimeAdapter:
         outer = torch.as_tensor(top + bottom, dtype=velocity.dtype, device=velocity.device)
         return center, outer
 
+    def temperature_from_velocity(self, velocity: Tensor, permeability: Tensor, material_id: Tensor,
+                                  streamlines: tuple[Tensor, Tensor] | None = None) -> Tensor:
+        """Step 2 (unless given) and Step 3 for a physical velocity on the central crop of the input grid."""
+        center, outer = self._streamlines(velocity, material_id) if streamlines is None else streamlines
+        target = tuple(int(value) for value in velocity.shape[-2:])
+        k_crop = _center_crop(permeability, target).to(velocity.device, velocity.dtype)
+        material = _center_crop(material_id, target).to(velocity.device, velocity.dtype)
+        raw = torch.stack([material, velocity[0], velocity[1], center, k_crop, outer], dim=0).float()
+        if self.align_step3_grid:
+            # Streamlines are traced on the full velocity grid, only the network input is cropped.
+            aligned = _pooling_aligned_shape(target, self.cnn2)
+            raw = torch.stack([_center_crop(channel, aligned) for channel in raw], dim=0)
+        with torch.no_grad():
+            network = self.cnn2.model(self.cnn2.normalizer.transform(raw, "Inputs").unsqueeze(0))
+        return self.cnn2.normalizer.reverse(_unbatch(network, 1, "CNN3 output"), "Labels")
+
     def predict(self, permeability: Tensor, fixed_inputs: Release25FixedFields) -> dict[str, Tensor]:
         k = _ensure_2d(permeability, "permeability").to(self.cnn1.device, dtype=torch.float32)
         with torch.no_grad():
@@ -495,17 +527,7 @@ class Release25RuntimeAdapter:
             velocity = self.cnn1.normalizer.reverse(velocity_network, "Labels")
             center, outer = self._streamlines(velocity, fixed_inputs.material_id)
 
-            target = tuple(int(value) for value in velocity.shape[-2:])
-            k_crop = _center_crop(k, target).to(velocity.device, velocity.dtype)
-            material = _center_crop(fixed_inputs.material_id, target).to(
-                velocity.device, velocity.dtype
-            )
-            raw2 = torch.stack(
-                [material, velocity[0], velocity[1], center, k_crop, outer], dim=0
-            ).float()
-            x2 = self.cnn2.normalizer.transform(raw2, "Inputs").unsqueeze(0)
-            temperature_network = _unbatch(self.cnn2.model(x2), 1, "CNN3 output")
-            temperature = self.cnn2.normalizer.reverse(temperature_network, "Labels")
+            temperature = self.temperature_from_velocity(velocity, k, fixed_inputs.material_id, (center, outer))
         return {
             "velocity": velocity,
             "streamlines": torch.stack([center, outer], dim=0),

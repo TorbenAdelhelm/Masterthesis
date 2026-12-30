@@ -65,6 +65,7 @@ import run as runner  # noqa: E402
 
 SHAPE = study.PARENT                      # 576 x 544 input cells, 5 m
 OUTPUT_ORIGIN = 166                       # 5080 output crop in input coordinates
+STEP3_GRID = "pooling-aligned"            # Step 3 input cropped to a multiple of 16, see docs/step3_grid_alignment.md
 # Synthetic 5080 RUN_4: head gradient -0.003 along rows (147.06 Pa per 5 m cell),
 # p(0,0) of the full 2560 grid 910258.625 Pa; the 576 x 544 parent starts at row 992.
 PRESSURE_00_PA = 910258.625 - 147.06 * 992
@@ -190,11 +191,14 @@ INPUT_KEYS = ("kernel", "scales_m", "seed_offset", "mu", "sd", "bounds", "shape"
 
 
 def check_same_ensemble(folder, settings, keys):
-    """Refuse to mix ensembles; meta files from before the kernel option used the Gaussian kernel."""
+    """Refuse to mix ensembles; older meta files lack the kernel (Gaussian) and the Step 3 grid (uncropped)."""
     path = folder / "meta.json"
     if path.exists():
-        old = {"kernel": "gaussian", **json.loads(path.read_text(encoding="utf-8"))}
+        old = {"kernel": "gaussian", "step3_grid": "release25", **json.loads(path.read_text(encoding="utf-8"))}
         if any(old.get(k) != settings[k] for k in keys):
+            if "step3_grid" in keys and old["step3_grid"] != settings["step3_grid"]:
+                raise ValueError(f"{folder} was computed before the plume offset fix (Step 3 grid not divisible "
+                                 "by 16); choose a new --out")
             raise ValueError(f"{folder} belongs to a different ensemble; choose a new --out")
 
 
@@ -285,11 +289,11 @@ def run_ensemble(args, out):
     folder = out / "ensemble"
     folder.mkdir(parents=True, exist_ok=True)
     inputs = InputEnsemble(args)
-    settings = dict(inputs.settings(args), conditions=conditions(),
+    settings = dict(inputs.settings(args), conditions=conditions(), step3_grid=STEP3_GRID,
                     cnn1_model_sha256=sha256(_checkpoint(Path(args.cnn1_dir))),
                     cnn2_model_sha256=sha256(_checkpoint(Path(args.cnn2_dir))))
     meta_path = folder / "meta.json"
-    check_same_ensemble(folder, settings, (*INPUT_KEYS, "conditions", "cnn1_model_sha256", "cnn2_model_sha256"))
+    check_same_ensemble(folder, settings, (*INPUT_KEYS, "conditions", "step3_grid", "cnn1_model_sha256", "cnn2_model_sha256"))
     print(f"Prior: {inputs.prior.describe()}\nInputs: {settings['input_origin']['description']}", flush=True)
     conditioner = inputs.conditioner
     if inputs.design is not None:
