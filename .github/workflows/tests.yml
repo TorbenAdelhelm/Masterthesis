@@ -75,6 +75,7 @@ jobs:
           subsurface-uq-thesis list
           python examples/quickstart/run.py --n 100 --out run_output/quickstart
           python examples/qrf_5080/workflow.py --help
+          python examples/qrf_5080/conditioning_study.py --help
           python -m subsurface_uq.thesis.e4_pixel_qrf --help
           python -m subsurface_uq.thesis.uq_report --help
           python examples/qrf_5080/workflow.py --stage inputs --n 2 --kernel exponential --out run_output/inputs

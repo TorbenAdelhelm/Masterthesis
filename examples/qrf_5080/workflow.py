@@ -24,7 +24,8 @@ The fields are drawn in one of two ways, recorded as ``input_origin`` in ``meta.
   kriging the residual (``subsurface_uq.sampling.conditional_gaussian``). The values come
   from a file (``--boreholes-file``, JSON or CSV with row, col, log10k) or from
   ``--boreholes`` cells of one hidden "true" field of the same prior (seed
-  ``--borehole-seed``) inside ``--borehole-region`` around the pumps.
+  ``--borehole-seed``) inside ``--borehole-region`` around the pumps. ``--truth-seed``
+  changes the hidden field but keeps the positions, ``--borehole-cells`` sets the positions.
 
 The ensemble stage also runs LGCNN on the central input field, the cell-wise median
 permeability of the ensemble's law: ``ensemble/reference_kriging_mean_T.npy`` (conditional)
@@ -123,13 +124,22 @@ def borehole_design(args, prior, draw):
     if args.boreholes == 0:
         return None
     from subsurface_uq.sampling.boreholes import sample_borehole_observations
-    truth = draw(args.borehole_seed)
-    r0, r1, c0, c1 = args.borehole_region
-    obs = sample_borehole_observations(truth[r0:r1, c0:c1], n_boreholes=args.boreholes, seed=args.borehole_seed,
-                                       min_spacing_cells=args.borehole_spacing / study.CELL)
-    cells = obs.indices + np.array([r0, c0])
-    return dict(truth_seed=args.borehole_seed, region_rc=list(args.borehole_region),
-                min_spacing_m=args.borehole_spacing, cells_rc=cells.astype(int).tolist(),
+    truth_seed = args.borehole_seed if args.truth_seed is None else args.truth_seed
+    truth = draw(truth_seed)
+    if args.borehole_cells is not None:
+        cells = np.asarray(args.borehole_cells, dtype=int).reshape(-1, 2)
+        if np.any(cells < 0) or np.any(cells >= np.asarray(SHAPE)):
+            raise ValueError(f"--borehole-cells must lie inside the {SHAPE[0]} x {SHAPE[1]} input grid")
+        design = dict(truth_seed=truth_seed, cells_source="given")
+    else:
+        r0, r1, c0, c1 = args.borehole_region
+        obs = sample_borehole_observations(truth[r0:r1, c0:c1], n_boreholes=args.boreholes, seed=args.borehole_seed,
+                                           min_spacing_cells=args.borehole_spacing / study.CELL)
+        cells = obs.indices + np.array([r0, c0])
+        design = dict(truth_seed=truth_seed, region_rc=list(args.borehole_region), min_spacing_m=args.borehole_spacing)
+        if truth_seed != args.borehole_seed:
+            design["layout_seed"] = args.borehole_seed
+    return dict(design, cells_rc=cells.astype(int).tolist(),
                 log10k=[float(v) for v in np.log10(truth[cells[:, 0], cells[:, 1]])])
 
 
@@ -419,7 +429,11 @@ def main(argv=None):
     p.add_argument("--unconditional", action="store_true", help="Draw from the prior alone (same as --boreholes 0)")
     p.add_argument("--boreholes-file", type=Path, default=None,
                    help="Condition on these values: JSON like ensemble/boreholes.json, or CSV with row, col, log10k")
-    p.add_argument("--borehole-seed", type=int, default=1, help="Seed of the hidden true field and borehole draw")
+    p.add_argument("--borehole-seed", type=int, default=1, help="Seed of the borehole positions and, without --truth-seed, of the hidden true field")
+    p.add_argument("--truth-seed", type=int, default=None,
+                   help="Seed of the hidden true field alone: other borehole values at the same positions")
+    p.add_argument("--borehole-cells", type=int, nargs="+", default=None, metavar="RC",
+                   help="Borehole positions as row col row col ... on the input grid instead of random ones")
     p.add_argument("--borehole-region", type=int, nargs=4, default=[188, 388, 172, 372],
                    metavar=("R0", "R1", "C0", "C1"), help="Input-grid cells where boreholes may lie (1 km square around the pumps)")
     p.add_argument("--borehole-spacing", type=float, default=150.0, help="Minimum distance between boreholes in m")
@@ -440,6 +454,11 @@ def main(argv=None):
         if args.boreholes_file is not None:
             p.error("--unconditional and --boreholes-file exclude each other")
         args.boreholes = 0
+    if args.borehole_cells is not None:
+        if args.boreholes == 0 or args.boreholes_file is not None:
+            p.error("--borehole-cells needs a hidden field: drop --unconditional, --boreholes 0 and --boreholes-file")
+        if len(args.borehole_cells) % 2:
+            p.error("--borehole-cells takes pairs of row and column")
     if args.n < 1 or (args.stage in ("all", "analyze") and args.n < 50):
         raise SystemExit("--n must be at least 1, and at least 50 when the QRF analysis runs")
     out = args.out.resolve()
