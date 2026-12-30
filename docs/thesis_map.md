@@ -22,6 +22,7 @@ subsurface-uq-thesis run E4 --help
 | 5.1–5.2 | Gaussian random fields, covariance kernels | `sampling/kl.py`, `sampling/separable_gaussian.py`, `sampling/gstools_reference.py` |
 | 5.3–5.4 | Kriging and conditional simulation | `sampling/kriging.py`, `sampling/exact_kriging.py`, `sampling/reference_conditioning.py` |
 | 5.4 | Conditioning by kriging the residual (E4 ensemble, quickstart) | `sampling/conditional_gaussian.py` |
+| 5.1–5.3 | Prior parameter set: kernel, correlation lengths, lognormal or truncated marginal | `sampling/prior.py`, `configs/priors/` |
 | 5.4 | Copula variants | `sampling/patch_copula.py` |
 | 5.5 | Karhunen–Loève expansion | `sampling/kl.py`, `sampling/bounded_kl.py` |
 | 7 | Frozen LGCNN 5080/5082 | `surrogates/frozen_temperature.py`, `surrogates/release25*.py` |
@@ -35,6 +36,8 @@ subsurface-uq-thesis run E4 --help
 | 8.6 | Exceedance `P(ΔT > threshold)`, strict everywhere | `statistics/exceedance.py`, `statistics/pixel_qrf.py`, `QuantileRegressionForest.predict_exceedance` |
 | 8.6 | Plume length (connected region; streamline variant as cross-check) | `statistics/plume.py` |
 | 8.6 | Exceedance probability, warming area, receptors | `statistics/exceedance.py`, `statistics/temperature_risk.py` |
+| 8.6 | 50/75/90/95/99 % quantiles of the area above 1 °C and of the deviation from mean/median | `statistics/reference_evaluation.py` |
+| 8.6 | Declared input origin and reference value | `thesis/evaluation.py` |
 | 8.7 | Fan charts at the receptors and over the run budget | `visualization/fan_chart.py` (RQ1 writes `<variant>/figures/qoi/receptor_fan_chart.png`) |
 | 8.7 | Maps, dashboard | `visualization/` |
 | 9.3 | Quantile regression forest, G statistic, pooled quantiles | `statistics/quantile_forest.py` |
@@ -80,8 +83,53 @@ quantiles against n:
 python -m subsurface_uq.thesis.uq_report --ensemble run_output/qrf_5080 --out run_output/thesis/uq_report
 ```
 
+The report also answers three questions for every ensemble (`reference_evaluation.csv`/`.json`,
+`quantile_maps.npz` and pages 9–12):
+
+- **How were the inputs generated?** Either as independent draws from the prior alone
+  (unconditional) or from the prior conditioned on borehole values (conditional). In
+  neither case are the fields perturbations of a reference field. With synthetic boreholes
+  a hidden field supplies the borehole values and nothing else.
+- **What does a difference refer to?** `background` (10.6 °C) measures the warming. The
+  deviation refers to the pixel-wise ensemble `mean` (default) or `median`. The inputs are
+  drawn from a distribution, so its centre is the reference: the mean minimises the mean
+  squared deviation, the median the mean absolute deviation. `central` is the LGCNN output
+  on the cell-wise median permeability. LGCNN is nonlinear, so it differs from mean and
+  median, and the report states by how much. The hidden field is not used as a reference,
+  because it is one draw and unknown at a real site.
+- **How large are area and deviation?** 50, 75, 90, 95 and 99 % quantiles over the runs, with
+  95 % confidence intervals: the area more than 1 °C above each reference, and the RMS and
+  maximum deviation per run. The deviation is also pooled over runs and cells. Regions are the
+  80 × 64 window and the warm area (cells where the reference is more than 1 °C above
+  background). The maps show the pixel-wise quantiles.
+
+`--reference mean|median|central` selects the reference of the maps and the warm area,
+`--area-threshold` the 1 °C. The 99 % quantile needs 368 runs for a two-sided interval; with
+fewer runs the upper limit is reported as open.
+
 With 1 200 runs the standard error of every exceedance probability is at most
 0.5/√1200 ≈ 0.014. The report takes a few minutes and needs no LGCNN.
+
+### Other priors, unconditional and conditional
+
+The ensemble workflow takes the prior as a parameter set, from a file or from single options:
+
+```bash
+W="python examples/qrf_5080/workflow.py --stage ensemble --n 1200"
+$W --out run_output/prior/default_cond                                   # 5080 law, 4 synthetic boreholes
+$W --unconditional --out run_output/prior/default_uncond                 # same prior, no boreholes
+$W --prior configs/priors/matern32_lognormal.yaml --unconditional --out run_output/prior/matern_uncond
+$W --kernel exponential --scales 300 150 --log10k-mean -9.6 --log10k-sd 0.4 --no-bounds \
+   --boreholes-file wells.csv --out run_output/prior/exp_wells           # measured values: row, col, log10k
+```
+
+`--stage inputs` draws and validates only the permeability fields, without LGCNN. The metrics
+come from the UQ report above, one call per ensemble.
+
+The options accept any prior, but LGCNN 5080 is only valid near its training data. The
+E3 check found it unusable at 25 m correlation length, and rougher kernels (`matern32`,
+`exponential`) have not been checked against PFLOTRAN. The validation reports the share of
+cells outside the permeability range of the training data.
 
 ### E2 variants: correlation length and borehole count
 

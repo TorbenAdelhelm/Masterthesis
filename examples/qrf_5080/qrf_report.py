@@ -21,9 +21,18 @@ def build(out):
   QL = {"mean_T_C": "Mittlere Temperatur im Fenster [°C]", "max_T_C": "Maximale Temperatur im Fenster [°C]",
         "area_dT1K_m2": "Fläche mit ΔT > 1 K [m²]"}
 
+  boreholes = meta.get("boreholes")
+  if not boreholes:
+      conditioning = ". Die Felder sind direkt aus dieser Verteilung gezogen, ohne Bohrloch-Konditionierung."
+  else:
+      origin = (f"Werte aus {boreholes['file']}" if boreholes.get("source") == "file"
+                else f"synthetisch, Werte aus einem verborgenen Feld mit Seed {boreholes['truth_seed']}")
+      conditioning = (f". Jedes Feld ist durch Kriging des Residuums auf {len(boreholes['cells_rc'])} Bohrlöcher "
+                      f"konditioniert ({origin}).")
+
   # 1 workflow
   fig, ax = plt.subplots(figsize=(10, 2.2)); ax.axis("off")
-  steps = ["Input-Ensemble\nlog10 K ~ trunk. GRF\n(ℓ = %g m, N = %d)" % (meta['scales_m'][0], N), "LGCNN 5080\nStep 1 (v) → Stromlinien\n→ Step 3 (T)",
+  steps = ["Input-Ensemble\nlog10 K ~ GRF\n(ℓ = %g m, N = %d)" % (meta['scales_m'][0], N), "LGCNN 5080\nStep 1 (v) → Stromlinien\n→ Step 3 (T)",
            "Zielgrößen\n80 × 64 Zellen um die\nPumpen, 27,5 Jahre", "QRF (Meinshausen)\nskalare QoIs und\nzellweise Karten",
            "Validierung\nAccuracy-Plot, G,\nAbdeckung, Pinball"]
   for i, s in enumerate(steps):
@@ -135,12 +144,11 @@ def build(out):
                   f"(Gradient −29,4 Pa/m entlang der Zeilen, Druck in Zelle (0,0) {meta['conditions']['pressure_at_00_pa']:.0f} Pa). "
                   "Das LGCNN liefert 243 × 211 Ausgabezellen (Ursprung 166); ausgewertet wird das feste 80 × 64-Fenster "
                   "(400 m × 320 m) um die Pumpen nach 27,5 Jahren.", body),
-        Paragraph(f"<b>Input-Ensemble.</b> N = {N} unabhängige Felder log10 K = trunkierte Normalverteilung (μ = {meta['mu']:.3f}, "
-                  f"σ = {meta['sd']:.3f}, Grenzen = Normierungsbereich von 5080) über ein Gauß-Feld mit Korrelationslängen {meta['scales_m'][0]:g} m × {meta['scales_m'][1]:g} m "
-                  f"(Generator <i>domain_study.permeability</i> aus dem Repo, Seeds ab {meta['seed_offset']})"
-                  + (f", jedes Feld durch Kriging des Residuums auf {len(meta['boreholes']['cells_rc'])} synthetische Bohrlöcher "
-                     f"konditioniert (Werte aus einem verborgenen Feld mit Seed {meta['boreholes']['truth_seed']})."
-                     if meta.get("boreholes") else ", ohne Bohrloch-Konditionierung."), body),
+        Paragraph(f"<b>Input-Ensemble.</b> N = {N} unabhängige Felder. log10 K ist "
+                  + ("normalverteilt" if meta["bounds"] is None else "trunkiert normalverteilt")
+                  + f" (μ = {meta['mu']:.3f}, σ = {meta['sd']:.3f}) über einem Gauß-Feld mit Kernel "
+                  f"<i>{meta.get('kernel', 'gaussian')}</i> und Korrelationslängen {meta['scales_m'][0]:g} m × {meta['scales_m'][1]:g} m "
+                  f"(Seeds ab {meta['seed_offset']})" + conditioning, body),
         Paragraph("<b>Surrogat.</b> Release25-LGCNN 5080 (Step 1 BEST_predict_v_v4, Step 3 BEST_predict_T_add_s_outer) mit beschränkten "
                   "RK45-Stromlinien, CPU, über <i>load_frozen_temperature_model</i> mit vorgegebenen Betriebsbedingungen.", body),
         PageBreak(), img("examples.png", 14), Spacer(1, 4),

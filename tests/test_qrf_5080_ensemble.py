@@ -30,11 +30,13 @@ class _FakeModel:
         return 10.6 + np.log10(k)[166:-166, 166:-166] + 9.6
 
 
-def _args(tmp_path, boreholes):
-    return argparse.Namespace(n=2, scales=[250.0, 250.0], seed_offset=1000, boreholes=boreholes, borehole_seed=1,
-                              borehole_region=[188, 388, 172, 372], borehole_spacing=150.0, threads=1,
-                              device="cpu", release25_repo=str(tmp_path), cnn1_dir=str(tmp_path),
-                              cnn2_dir=str(tmp_path))
+def _args(tmp_path, boreholes, **changes):
+    values = dict(n=2, prior=None, kernel=None, scales=None, log10k_mean=None, log10k_sd=None, log10k_bounds=None,
+                  no_bounds=False, seed_offset=1000, boreholes=boreholes, boreholes_file=None, borehole_seed=1,
+                  borehole_region=[188, 388, 172, 372], borehole_spacing=150.0, threads=1, stage="ensemble",
+                  validation_fields=12, device="cpu", release25_repo=str(tmp_path), cnn1_dir=str(tmp_path),
+                  cnn2_dir=str(tmp_path))
+    return argparse.Namespace(**{**values, **changes})
 
 
 def _patch_model(monkeypatch, workflow):
@@ -94,3 +96,60 @@ def test_uq_report_builds_the_pdf_from_a_conditioned_ensemble(tmp_path, monkeypa
     assert summary["n"] == 12 and len(summary["qois"]) == 8
     assert summary["grf_validation"]["boreholes"]["status"] == "pass"
     assert set(summary["exceedance"]) == {"P(dT>0.1)>=0.5_area_m2", "P(dT>1)>=0.5_area_m2"}
+    evaluated = json.loads((out / "reference_evaluation.json").read_text(encoding="utf-8"))
+    assert evaluated["declaration"]["inputs"]["mode"] == "conditional"
+    assert evaluated["primary"] == "mean" and evaluated["levels"] == [0.5, 0.75, 0.9, 0.95, 0.99]
+    assert {r["reference"] for r in evaluated["rows"]} == {"background", "mean", "median", "central"}
+    with np.load(out / "quantile_maps.npz") as maps:
+        assert maps["deviation_quantiles"].shape == (5, 244, 212)
+
+
+def test_ensembles_from_before_the_kernel_option_can_be_resumed(tmp_path, monkeypatch, workflow):
+    _patch_model(monkeypatch, workflow)
+    workflow.run_ensemble(_args(tmp_path, 4), tmp_path)
+    path = tmp_path / "ensemble" / "meta.json"
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    for key in ("kernel", "prior", "input_origin"):
+        del meta[key]
+    path.write_text(json.dumps(meta), encoding="utf-8")
+    # The four cells and values that earlier versions wrote (also in configs/rq1.thesis.yaml).
+    assert meta["boreholes"]["cells_rc"] == [[282, 274], [339, 362], [194, 200], [237, 234]]
+    np.testing.assert_allclose(10 ** meta["boreholes"]["log10k"][0], 1.454022311260347e-09, rtol=1e-12)
+    workflow.run_ensemble(_args(tmp_path, 4), tmp_path)
+    with pytest.raises(ValueError, match="different ensemble"):
+        workflow.run_ensemble(_args(tmp_path, 4, kernel="exponential"), tmp_path)
+
+
+def test_other_prior_with_measured_boreholes_from_csv(tmp_path, monkeypatch, workflow):
+    from subsurface_uq.thesis import uq_report
+
+    _patch_model(monkeypatch, workflow)
+    wells = tmp_path / "wells.csv"
+    wells.write_text("row,col,log10k\n280,270,-9.0\n330,300,-10.2\n", encoding="utf-8")
+    prior = ROOT / "configs" / "priors" / "matern32_lognormal.yaml"
+    args = _args(tmp_path, 4, n=12, prior=prior, boreholes_file=wells)
+    workflow.run_ensemble(args, tmp_path)
+    with np.load(tmp_path / "ensemble" / "0003.npz") as d:
+        np.testing.assert_allclose(d["log10k"][[280, 330], [270, 300]], [-9.0, -10.2], atol=1e-4)
+    meta = json.loads((tmp_path / "ensemble" / "meta.json").read_text(encoding="utf-8"))
+    assert meta["kernel"] == "matern32" and meta["bounds"] is None and meta["scales_m"] == [400.0, 200.0]
+    assert "wells.csv" in meta["input_origin"]["description"]
+    out = tmp_path / "report"
+    assert uq_report.main(["--ensemble", str(tmp_path), "--out", str(out), "--reference", "median"]) == 0
+    assert json.loads((out / "reference_evaluation.json").read_text(encoding="utf-8"))["primary"] == "median"
+
+
+def test_inputs_stage_draws_the_fields_of_the_ensemble_without_lgcnn(tmp_path, monkeypatch, workflow):
+    base = ["--n", "2", "--unconditional", "--kernel", "exponential", "--scales", "150", "150", "--threads", "1"]
+    workflow.main([*base, "--stage", "inputs", "--out", str(tmp_path / "a")])
+    report = json.loads((tmp_path / "a" / "validation" / "sampling_validation.json").read_text(encoding="utf-8"))
+    assert report["n_fields"] == 2 and "boreholes" not in report
+    _patch_model(monkeypatch, workflow)
+    args = _args(tmp_path, 0, kernel="exponential", scales=[150.0, 150.0])
+    workflow.run_ensemble(args, tmp_path / "b")
+    for i in range(2):
+        with np.load(tmp_path / "a/inputs" / f"{i:04d}.npz") as x, np.load(tmp_path / "b/ensemble" / f"{i:04d}.npz") as y:
+            np.testing.assert_array_equal(x["log10k"], y["log10k"])
+    # The central input without boreholes is the homogeneous median permeability.
+    central = np.load(tmp_path / "b" / "ensemble" / "reference_prior_median_T.npy")
+    assert np.ptp(central) < 1e-5

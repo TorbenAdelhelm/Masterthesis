@@ -22,7 +22,7 @@ jobs:
         run: ruff check .
       - name: Stricter rules and formatting for the thesis pipeline core
         run: |
-          CORE="src/subsurface_uq/thesis src/subsurface_uq/propagation src/subsurface_uq/pce/sobol.py src/subsurface_uq/sampling/lhs.py src/subsurface_uq/sampling/conditional_gaussian.py src/subsurface_uq/statistics/accumulators.py src/subsurface_uq/statistics/pixel_qrf.py src/subsurface_uq/statistics/plume.py src/subsurface_uq/statistics/quantile_forest.py examples/quickstart"
+          CORE="src/subsurface_uq/thesis src/subsurface_uq/propagation src/subsurface_uq/pce/sobol.py src/subsurface_uq/sampling/lhs.py src/subsurface_uq/sampling/conditional_gaussian.py src/subsurface_uq/sampling/prior.py src/subsurface_uq/statistics/accumulators.py src/subsurface_uq/statistics/reference_evaluation.py src/subsurface_uq/statistics/pixel_qrf.py src/subsurface_uq/statistics/plume.py src/subsurface_uq/statistics/quantile_forest.py examples/quickstart"
           ruff check --select E,F,W,I,B,UP $CORE
           ruff format --check $CORE
       - name: Same rules (long string literals exempt) for sampling, statistics and visualization
@@ -76,6 +76,8 @@ jobs:
           python examples/quickstart/run.py --n 100 --out run_output/quickstart
           python examples/qrf_5080/workflow.py --help
           python -m subsurface_uq.thesis.e4_pixel_qrf --help
+          python -m subsurface_uq.thesis.uq_report --help
+          python examples/qrf_5080/workflow.py --stage inputs --n 2 --kernel exponential --out run_output/inputs
           python examples/pflotran_5080/run.py --prepare-only
           python examples/pflotran_5080/quantile_forest.py fit-pairs --help
           python examples/paired_pce_5080/run.py --help

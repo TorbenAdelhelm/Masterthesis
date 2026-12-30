@@ -14,8 +14,10 @@ kriging mean ``c(x)^T C^{-1} z_obs`` and the kriging standard deviation are
 returned as well, since they are the deterministic "best guess" field and its
 uncertainty map.
 
-The prior here is a stationary, unit-variance Gaussian field with the
-separable squared-exponential correlation
+The prior is a stationary, unit-variance Gaussian field. Its correlation can be
+passed as a function of the row and column offsets in metres (for example
+``PermeabilityPrior.correlation``); the default is the separable
+squared-exponential correlation
 
 ``rho(dr, dc) = exp(-dr^2 / (2 l_r^2) - dc^2 / (2 l_c^2))``,
 
@@ -28,6 +30,7 @@ to the latent scale with the inverse of that transform.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -65,6 +68,9 @@ class KrigingConditioner:
         Small relative variance added to the diagonal of ``C`` for numerical
         stability. The squared-exponential kernel is very smooth, so ``C`` is
         ill-conditioned for boreholes much closer than one correlation length.
+    correlation:
+        Correlation ``rho(d_row_m, d_col_m)`` of the prior; ``None`` selects the
+        separable squared-exponential kernel with ``scales_m``.
     """
 
     shape: tuple[int, int]
@@ -73,6 +79,7 @@ class KrigingConditioner:
     observation_indices: Array
     observation_scores: Array
     nugget: float = 1e-6
+    correlation: Callable[[Array, Array], Array] | None = None
     _weights: Array = field(init=False, repr=False)
     _cells: Array = field(init=False, repr=False)
     _scores: Array = field(init=False, repr=False)
@@ -98,19 +105,30 @@ class KrigingConditioner:
         dx = float(self.cell_size_m)
         d_r = (cells[:, None, 0] - cells[None, :, 0]) * dx
         d_c = (cells[:, None, 1] - cells[None, :, 1]) * dx
-        cov_obs = squared_exponential_correlation(d_r, d_c, self.scales_m)
+        cov_obs = self._rho(d_r, d_c)
         cov_obs[np.diag_indices_from(cov_obs)] += self.nugget
-        # c(x) separates into a row factor and a column factor per borehole.
-        rows = np.arange(h)[None, :] - cells[:, 0:1]
-        cols = np.arange(w)[None, :] - cells[:, 1:2]
-        row_factor = squared_exponential_correlation(rows * dx, 0.0, self.scales_m)
-        col_factor = squared_exponential_correlation(0.0, cols * dx, self.scales_m)
-        cross = row_factor[:, :, None] * col_factor[:, None, :]  # [n, H, W]
+        cross = self._cross(cells)  # [n, H, W]
         inverse = np.linalg.inv(cov_obs)
         # Kriging weight fields lambda_i(x) = sum_j c_j(x) (C^{-1})_{ji}, shape [n, H, W].
         self._weights = np.tensordot(inverse, cross, axes=([0], [0]))
         self._cells = cells
         self._scores = scores
+
+    def _rho(self, d_row_m: Array | float, d_col_m: Array | float) -> Array:
+        if self.correlation is not None:
+            return np.array(self.correlation(np.asarray(d_row_m), np.asarray(d_col_m)), dtype=np.float64)
+        return squared_exponential_correlation(d_row_m, d_col_m, self.scales_m)
+
+    def _cross(self, cells: Array) -> Array:
+        """Correlation between every borehole and every grid cell, ``[n, H, W]``."""
+        h, w = self.shape
+        dx = float(self.cell_size_m)
+        rows = (np.arange(h)[None, :] - cells[:, 0:1]) * dx
+        cols = (np.arange(w)[None, :] - cells[:, 1:2]) * dx
+        if self.correlation is not None:
+            return self._rho(rows[:, :, None], cols[:, None, :])
+        # The squared-exponential kernel separates into a row and a column factor.
+        return self._rho(rows, 0.0)[:, :, None] * self._rho(0.0, cols)[:, None, :]
 
     @property
     def n_observations(self) -> int:
@@ -126,15 +144,7 @@ class KrigingConditioner:
 
     def kriging_std(self) -> Array:
         """Simple-kriging standard deviation of the latent field, ``[H, W]``."""
-        h, w = self.shape
-        dx = float(self.cell_size_m)
-        rows = np.arange(h)[None, :] - self._cells[:, 0:1]
-        cols = np.arange(w)[None, :] - self._cells[:, 1:2]
-        cross = (
-            squared_exponential_correlation(rows * dx, 0.0, self.scales_m)[:, :, None]
-            * squared_exponential_correlation(0.0, cols * dx, self.scales_m)[:, None, :]
-        )
-        explained = np.einsum("nhw,nhw->hw", self._weights, cross)
+        explained = np.einsum("nhw,nhw->hw", self._weights, self._cross(self._cells))
         return np.sqrt(np.clip(1.0 - explained, 0.0, None))
 
     def condition(self, latent: Array) -> Array:
