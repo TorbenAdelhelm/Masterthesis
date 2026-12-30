@@ -38,6 +38,7 @@ subsurface-uq-thesis run E4 --help
 | 8.6 | Exceedance probability, warming area, receptors | `statistics/exceedance.py`, `statistics/temperature_risk.py` |
 | 8.6 | 50/75/90/95/99 % quantiles of the area above 1 °C and of the deviation from mean/median | `statistics/reference_evaluation.py` |
 | 8.6 | Declared input origin and reference value | `thesis/evaluation.py` |
+| 8.6 | General effect of borehole conditioning over several hidden fields | `thesis/conditioning_effect.py`, `examples/qrf_5080/conditioning_study.py` |
 | 8.7 | Fan charts at the receptors and over the run budget | `visualization/fan_chart.py` (RQ1 writes `<variant>/figures/qoi/receptor_fan_chart.png`) |
 | 8.7 | Maps, dashboard | `visualization/` |
 | 9.3 | Quantile regression forest, G statistic, pooled quantiles | `statistics/quantile_forest.py` |
@@ -130,6 +131,30 @@ The options accept any prior, but LGCNN 5080 is only valid near its training dat
 E3 check found it unusable at 25 m correlation length, and rougher kernels (`matern32`,
 `exponential`) have not been checked against PFLOTRAN. The validation reports the share of
 cells outside the permeability range of the training data.
+
+### Borehole effect: general or specific to one hidden field
+
+One conditional ensemble shows what one particular set of borehole values implies. The study
+below repeats it for ten hidden fields and two borehole layouts, 200 runs each (4 000 runs,
+about 6 GB of fields):
+
+```bash
+python examples/qrf_5080/conditioning_study.py --asset-root run_output/gaussian-assets \
+  --baseline run_output/qrf_5080_uncond --out run_output/conditioning_study
+```
+
+`near` uses the positions of the default design, with one borehole 22 m from the upstream pump.
+`moved` puts this borehole 260 m beside the pump and keeps the other three. The report
+(`thesis/conditioning_effect.py`) gives, with intervals over the hidden fields:
+
+- the SD ratio and the share of output variance that the boreholes remove on average;
+- the shift of the median per hidden field. Conditional means averaged over hidden fields must
+  return the unconditional mean, so a shift is a property of the borehole values, not of
+  conditioning. The report checks this average;
+- the paired difference between the two layouts;
+- the relation between k at the first borehole and the median output.
+
+`workflow.py --truth-seed` and `--borehole-cells` provide the hidden fields and positions.
 
 ### E2 variants: correlation length and borehole count
 

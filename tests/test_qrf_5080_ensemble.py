@@ -32,7 +32,7 @@ class _FakeModel:
 
 def _args(tmp_path, boreholes, **changes):
     values = dict(n=2, prior=None, kernel=None, scales=None, log10k_mean=None, log10k_sd=None, log10k_bounds=None,
-                  no_bounds=False, seed_offset=1000, boreholes=boreholes, boreholes_file=None, borehole_seed=1,
+                  no_bounds=False, seed_offset=1000, boreholes=boreholes, boreholes_file=None, borehole_seed=1, truth_seed=None, borehole_cells=None,
                   borehole_region=[188, 388, 172, 372], borehole_spacing=150.0, threads=1, stage="ensemble",
                   validation_fields=12, device="cpu", release25_repo=str(tmp_path), cnn1_dir=str(tmp_path),
                   cnn2_dir=str(tmp_path))
