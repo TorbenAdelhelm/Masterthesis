@@ -1,8 +1,8 @@
 """Checks that a conditioned latent ensemble is consistent with its input law (thesis 11.1).
 
-The thesis ensembles are unit-variance latent Gaussian fields with a separable
-squared-exponential correlation, conditioned on borehole cells by kriging the
-residual and then mapped to permeability. Three properties are checked on the
+The thesis ensembles are unit-variance latent Gaussian fields (squared-exponential
+correlation unless ``correlation`` is given), conditioned on borehole cells by
+kriging the residual and then mapped to permeability. Three properties are checked on the
 latent scale, where the target law is explicit:
 
 * **Boreholes:** every realization reproduces the latent borehole values.
@@ -20,7 +20,7 @@ single field is large for long correlation lengths; the ensemble mean removes it
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 import numpy as np
 from scipy import stats
@@ -37,6 +37,30 @@ def far_mask(shape: tuple[int, int], cells_rc: Array, *, cell_size_m: float, dis
     for r, c in np.asarray(cells_rc, dtype=float).reshape(-1, 2):
         mask &= np.hypot(rows - r, cols - c) * cell_size_m > distance_m
     return mask
+
+
+def feasible_far_factor(
+    shape: tuple[int, int],
+    cells_rc: Array,
+    *,
+    cell_size_m: float,
+    scales_m: tuple[float, float],
+    preferred: float = 2.0,
+    min_cell_fraction: float = 0.05,
+) -> float:
+    """Largest factor up to ``preferred`` that leaves ``min_cell_fraction`` of the cells for the checks.
+
+    Long correlation lengths or many boreholes can leave no cell beyond two lengths. The
+    checks then also see cells that the boreholes influence, so deviations from the prior
+    are expected; the region is stated in the validation report.
+    """
+    factor = preferred
+    while factor > 0.05:
+        mask = far_mask(shape, cells_rc, cell_size_m=cell_size_m, distance_m=factor * max(scales_m))
+        if mask.mean() >= min_cell_fraction:
+            return factor
+        factor *= 0.8
+    return 0.0
 
 
 def masked_semivariogram(fields: Array, mask: Array, max_lag_cells: int, axis: int) -> Array:
@@ -67,6 +91,7 @@ def validate_latent_ensemble(
     borehole_tolerance: float = 1e-3,
     max_pooled_values: int = 200_000,
     seed: int = 0,
+    correlation: Callable[[Array, Array], Array] | None = None,
 ) -> dict:
     """Borehole, histogram and variogram diagnostics of ``latent [N,H,W]``."""
     z = np.asarray(latent, dtype=float)
@@ -119,7 +144,10 @@ def validate_latent_ensemble(
     for name, axis in (("rows", 0), ("cols", 1)):
         empirical = masked_semivariogram(z, mask, lags, axis)
         d_row, d_col = (lag_m, 0.0) if axis == 0 else (0.0, lag_m)
-        model = 1.0 - squared_exponential_correlation(d_row, d_col, scales_m)
+        if correlation is None:
+            model = 1.0 - squared_exponential_correlation(d_row, d_col, scales_m)
+        else:
+            model = 1.0 - correlation(np.asarray(d_row), np.asarray(d_col))
         variogram[name] = dict(empirical=empirical.tolist(), model=np.broadcast_to(model, lag_m.shape).tolist())
         worst = max(worst, float(np.nanmax(np.abs(empirical - model))))
     variogram["max_abs_deviation"] = worst

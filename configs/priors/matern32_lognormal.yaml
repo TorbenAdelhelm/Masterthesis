@@ -1,0 +1,7 @@
+# Example of another prior: rougher field, longer along the flow, lognormal k without truncation.
+# Values outside the 5080 range are extrapolation for LGCNN; the workflow prints their share.
+kernel: matern32
+scales_m: [400.0, 200.0]
+mean_log10: -9.63
+sd_log10: 0.4
+bounds_m2: null

@@ -1,9 +1,9 @@
-"""PDF report: the conditioned GRF input and every QoI of one LGCNN ensemble.
+"""PDF report: the GRF input and every QoI of one LGCNN ensemble.
 
 Input: an ensemble folder of ``examples/qrf_5080/workflow.py --stage ensemble``
 (``ensemble/NNNN.npz`` with ``log10k`` and ``T``, plus ``meta.json`` and, when
-conditioned, ``boreholes.json``). Fields are streamed, so 1 000+ realizations
-fit in memory. No LGCNN run happens here.
+conditioned, ``boreholes.json``). The output fields are kept in memory (0.2 MB per
+run), the input fields are streamed. No LGCNN run happens here.
 
 Pages
   1. Setup and Monte Carlo accuracy (standard errors at the chosen n).
@@ -16,14 +16,22 @@ Pages
   7. Scalar QoIs: plume length, mean warming in the ROI, maximum warming and
      area above 1 °C, with convergence of their quantiles against n.
   8. Summary table of all QoIs (mean, SD, quantiles, MC standard error).
+  9. Reference declaration: how the inputs were generated, which value a difference
+     refers to and why (``thesis/evaluation.py``).
+ 10. 50/75/90/95/99 % quantiles over runs of the area above 1 °C and of the deviation from the
+     background, the mean, the median and the central-input field
+     (``statistics/reference_evaluation.py``).
+ 11. The same deviation pooled over runs and cells.
+ 12. Maps of these quantiles. ``--reference mean|median|central`` selects the
+     reference of the maps and of the warm area; the tables hold all of them.
 
 Example (compute machine, after the ensemble stage with --n 1200):
 
     python -m subsurface_uq.thesis.uq_report --ensemble run_output/qrf_5080 \\
         --out run_output/thesis/uq_report
 
-Writes ``<out>/uq_report.pdf``, ``<out>/qoi_summary.csv``/``.json`` and
-``<out>.zip``.
+Writes ``<out>/uq_report.pdf``, ``<out>/qoi_summary.csv``/``.json``,
+``<out>/reference_evaluation.csv``/``.json``, ``<out>/quantile_maps.npz`` and ``<out>.zip``.
 """
 
 from __future__ import annotations
@@ -36,8 +44,11 @@ from pathlib import Path
 
 import numpy as np
 
-from ..sampling.ensemble_validation import validate_latent_ensemble
+from ..sampling.ensemble_validation import feasible_far_factor, validate_latent_ensemble
+from ..sampling.prior import PermeabilityPrior
 from ..statistics.plume import plume_length_connected
+from ..statistics.reference_evaluation import evaluate_against_references, quantile_key
+from .evaluation import REFERENCES, declaration
 
 Array = np.ndarray
 
@@ -49,17 +60,7 @@ RECEPTORS = ((142, 106), (162, 106), (192, 106), (162, 116))
 ROI = (104, 184, 74, 138)  # output grid, the E4 window
 BACKGROUND_C = 10.6
 CELL_M = 5.0
-# 5080 input law of examples/pflotran_5080/domain_study.py (used when meta.json lacks it).
-MU, SD, BOUNDS = -9.634508325645072, 0.5197386150718087, (1.0193679918450561e-11, 5.09683995922528e-9)
-
-
-def latent_from_log10k(log10k: Array, mu: float, sd: float, bounds: tuple[float, float]) -> Array:
-    """Inverse of the truncated-normal transform of the workflow (log10 k -> N(0,1) latent)."""
-    from scipy.special import ndtr, ndtri
-
-    lo, hi = ndtr((np.log10(np.asarray(bounds)) - mu) / sd)
-    u = ndtr((np.asarray(log10k, dtype=np.float64) - mu) / sd)
-    return ndtri(np.clip((u - lo) / (hi - lo), 1e-12, 1 - 1e-12))
+CENTRAL_FILES = {True: "reference_kriging_mean_T.npy", False: "reference_prior_median_T.npy"}
 
 
 class _Moments:
@@ -99,7 +100,7 @@ def collect(folder: Path, args) -> dict:
     pump_out = (pumps[-1][0] - orow, pumps[-1][1] - ocol)
     r0, r1, c0, c1 = args.roi
     logk_m, t_m = _Moments(), _Moments()
-    examples_k, examples_t, validation_k, windows, receptors = [], [], [], [], []
+    examples_k, examples_t, validation_k, temperatures, receptors = [], [], [], [], []
     scalars: dict[str, list[float]] = {k: [] for k in ("plume_length_m", "roi_mean_dT_C", "max_dT_C", "area_dT1_m2")}
     exceed = {thr: None for thr in args.thresholds}
     for i, f in enumerate(files):
@@ -117,7 +118,7 @@ def collect(folder: Path, args) -> dict:
         for thr in args.thresholds:
             hit = (dt > thr).astype(np.float64)
             exceed[thr] = hit if exceed[thr] is None else exceed[thr] + hit
-        windows.append(t[r0:r1, c0:c1])
+        temperatures.append(t)
         receptors.append([float(t[r, c]) for r, c in args.receptors])
         scalars["plume_length_m"].append(
             plume_length_connected(
@@ -130,6 +131,8 @@ def collect(folder: Path, args) -> dict:
     n = len(files)
     cap_m = (examples_t[0].shape[0] - 1 - pump_out[0]) * CELL_M
     lengths = np.asarray(scalars["plume_length_m"])
+    all_t = np.stack(temperatures)
+    central = folder / "ensemble" / CENTRAL_FILES[bool(design)]
     return dict(
         n=n,
         plume_cap_m=float(cap_m),
@@ -145,7 +148,9 @@ def collect(folder: Path, args) -> dict:
         examples_k=examples_k,
         examples_t=examples_t,
         validation_k=np.stack(validation_k),
-        windows=np.stack(windows),
+        temperatures=all_t,
+        windows=all_t[:, r0:r1, c0:c1],
+        central=np.load(central) if central.is_file() else None,
         receptors=np.asarray(receptors),
         scalars={k: np.asarray(v) for k, v in scalars.items()},
         exceed={thr: np.asarray(v) / n for thr, v in exceed.items()},
@@ -179,13 +184,39 @@ def qoi_rows(data: dict, args) -> list[dict]:
     return rows
 
 
-def build_pdf(data: dict, validation: dict, rows: list[dict], args, path: Path) -> None:
+def reference_evaluation(data: dict, args) -> tuple[dict, dict]:
+    """Declaration and quantile tables/maps against background, mean, median and central field."""
+    t = data["temperatures"]
+    declared = declaration(
+        data["meta"], args.reference, has_central=data["central"] is not None, background=args.background
+    )
+    references = {
+        "background": args.background,
+        "mean": data["t_mean"],
+        "median": np.concatenate([np.median(t[:, i : i + 32], axis=0) for i in range(0, t.shape[1], 32)]),
+    }
+    if data["central"] is not None:
+        references["central"] = data["central"]
+    result = evaluate_against_references(
+        t,
+        references,
+        background=args.background,
+        threshold=args.area_threshold,
+        cell_size_m=CELL_M,
+        window=tuple(args.roi),
+        primary=args.reference,
+    )
+    return declared, result
+
+
+def build_pdf(
+    data: dict, validation: dict, rows: list[dict], declared: dict, evaluated: dict, args, path: Path
+) -> None:
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from matplotlib.backends.backend_pdf import PdfPages
-    from scipy import stats
 
     from ..visualization.fan_chart import _draw_fan, fan_quantiles
 
@@ -195,8 +226,8 @@ def build_pdf(data: dict, validation: dict, rows: list[dict], args, path: Path) 
     orow, ocol = args.output_origin
     cells = np.asarray(data["design"]["cells_rc"]) if data["design"] else np.zeros((0, 2))
     pumps = np.asarray(data["pumps"])
-    mu, sd = meta.get("mu", MU), meta.get("sd", SD)
-    bounds = tuple(meta.get("bounds", BOUNDS))
+    prior = PermeabilityPrior.from_meta(meta)
+    conditioned = "conditioned" if len(cells) else "unconditional"
     r0, r1, c0, c1 = args.roi
     A4 = (8.27, 11.69)
 
@@ -225,16 +256,15 @@ def build_pdf(data: dict, validation: dict, rows: list[dict], args, path: Path) 
     with PdfPages(path) as pdf:
         # 1 setup
         fig = plt.figure(figsize=A4)
-        fig.text(0.08, 0.94, "UQ report: conditioned GRF input and QoIs of the LGCNN 5080 ensemble", fontsize=13)
+        fig.text(0.08, 0.94, f"UQ report: {conditioned} GRF input and QoIs of the LGCNN 5080 ensemble", fontsize=13)
         p_se = 0.5 / np.sqrt(n)
         lines = [
             f"Ensemble: {n} realizations from {args.ensemble}",
-            f"Input law: log10 k truncated normal (mu {mu:.3f}, SD {sd:.3f}, "
-            f"bounds {bounds[0]:.2e}-{bounds[1]:.2e} m²)",
-            f"  over a Gaussian field, squared-exponential correlation, lengths {meta.get('scales_m', '?')} m",
-            f"Conditioning: {len(cells)} synthetic boreholes (kriging of the residual)"
-            if len(cells)
-            else "Conditioning: none (unconditioned ensemble)",
+            f"Input law: {prior.describe().split('; ')[0]}",
+            f"  over a Gaussian field, {prior.describe().split('; ')[1]}",
+            f"Inputs: {declared['inputs']['mode']}, {len(cells)} boreholes"
+            + (f" (source: {declared['inputs']['borehole_source']})" if len(cells) else ""),
+            f"Differences refer to: {args.reference} (page 9 gives the definition and the reason)",
             f"Surrogate: frozen LGCNN 5080, pumps at input cells {[tuple(int(v) for v in p) for p in pumps]}",
             f"Plume length: connected region above 1 °C from the downstream pump; it cannot exceed "
             f"{data['plume_cap_m']:.0f} m (output edge),",
@@ -259,7 +289,7 @@ def build_pdf(data: dict, validation: dict, rows: list[dict], args, path: Path) 
 
         # 2 GRF input
         fig, axes = plt.subplots(3, 3, figsize=A4)
-        lo_k, hi_k = np.log10(bounds)
+        lo_k, hi_k = prior.plot_range()
         for ax, lk, k in zip(axes.ravel()[:6], data["examples_k"], range(6), strict=False):
             image(ax, lk, f"realization {k}", "viridis", "log10 k [m²]", lo_k, hi_k)
         image(axes[2, 0], data["logk_mean"], f"mean log10 k (n={n})", "viridis", "log10 k [m²]", lo_k, hi_k)
@@ -279,8 +309,7 @@ def build_pdf(data: dict, validation: dict, rows: list[dict], args, path: Path) 
         sample = data["validation_k"][:, ::4, ::4].ravel()
         axes[0, 0].hist(sample, bins=60, range=(lo_k, hi_k), density=True, alpha=0.7, label="ensemble")
         grid = np.linspace(lo_k, hi_k, 300)
-        a, b = (lo_k - mu) / sd, (hi_k - mu) / sd
-        axes[0, 0].plot(grid, stats.truncnorm.pdf(grid, a, b, loc=mu, scale=sd), "k", label="target")
+        axes[0, 0].plot(grid, prior.marginal_pdf(grid), "k", label="target")
         axes[0, 0].set(xlabel="log10 k [m²]", ylabel="density", title="Histogram, all cells")
         axes[0, 0].legend(frameon=False)
         vario = validation["variogram"]
@@ -411,6 +440,180 @@ def build_pdf(data: dict, validation: dict, rows: list[dict], args, path: Path) 
         pdf.savefig(fig)
         plt.close(fig)
 
+        _declaration_page(pdf, declared, evaluated, A4)
+        _quantile_page(pdf, evaluated, n, A4)
+
+        # 12 quantile maps
+        maps, levels = evaluated["maps"], evaluated["levels"]
+        limit = float(np.max(np.abs(maps["deviation_quantiles"][:, r0:r1, c0:c1])))
+        top = float(np.max(maps["abs_deviation_quantiles"][:, r0:r1, c0:c1]))
+        fig, axes = plt.subplots(len(levels), 3, figsize=A4)
+        for row, level, qt, qd, qa in zip(
+            axes,
+            levels,
+            maps["temperature_quantiles"],
+            maps["deviation_quantiles"],
+            maps["abs_deviation_quantiles"],
+            strict=True,
+        ):
+            warming = qt[r0:r1, c0:c1] - args.background
+            image(row[0], warming, f"{100 * level:g} %: T - background", "inferno", "°C", 0, None, roi_off)
+            if warming.min() < args.area_threshold < warming.max():
+                row[0].contour(warming, levels=[args.area_threshold], colors="c", linewidths=0.8)
+            image(
+                row[1],
+                qd[r0:r1, c0:c1],
+                f"{100 * level:g} %: T - {args.reference}",
+                "RdBu_r",
+                "°C",
+                -limit,
+                limit,
+                roi_off,
+            )
+            image(
+                row[2],
+                qa[r0:r1, c0:c1],
+                f"{100 * level:g} %: |T - {args.reference}|",
+                "magma",
+                "°C",
+                0,
+                top,
+                roi_off,
+            )
+        fig.suptitle(
+            f"Pixel-wise quantiles over the runs (cyan: {args.area_threshold:g} °C above background)", fontsize=11
+        )
+        fig.tight_layout()
+        pdf.savefig(fig)
+        plt.close(fig)
+
+
+def _declaration_page(pdf, declared: dict, evaluated: dict, size: tuple[float, float]) -> None:
+    import textwrap
+
+    import matplotlib.pyplot as plt
+
+    blocks = [
+        ("How the inputs were generated", [declared["inputs"]["description"], "Prior: " + declared["inputs"]["prior"]]),
+        ("Reference used for the maps and the warm area", [f"{declared['primary_reference']}"]),
+    ]
+    for name, text in declared["references"].items():
+        gap = evaluated["reference_gaps_C"].get(name)
+        lines = [f"Definition: {text['definition']}.", f"Reason: {text['justification']}"]
+        if gap:
+            lines.append(
+                f"Difference to '{declared['primary_reference']}' in the window: RMSE {gap['rmse_window']:.3f} °C, "
+                f"maximum {gap['max_abs_window']:.3f} °C."
+            )
+        blocks.append((f"Reference '{name}'", lines))
+    blocks.append(("Not used", [declared["not_used"]]))
+    blocks.append(("Note", [declared["note"]]))
+    fig = plt.figure(figsize=size)
+    fig.text(0.08, 0.94, "Origin of the inputs and reference values", fontsize=13)
+    y = 0.90
+    for title, paragraphs in blocks:
+        fig.text(0.08, y, title, fontsize=10, weight="bold")
+        y -= 0.019
+        for line in (part for text in paragraphs for part in textwrap.wrap(text, 100)):
+            fig.text(0.08, y, line, fontsize=9)
+            y -= 0.016
+        y -= 0.012
+    pdf.savefig(fig)
+    plt.close(fig)
+
+
+def _quantile_page(pdf, evaluated: dict, n: int, size: tuple[float, float]) -> None:
+    import matplotlib.pyplot as plt
+
+    keys = [quantile_key(level) for level in evaluated["levels"]]
+    threshold = evaluated["threshold_C"]
+
+    def number(value, unit):
+        if unit == "m²":
+            return f"{value:.0f}"
+        return "0" if abs(value) < 1e-9 else f"{value:.3g}"
+
+    def limits(row, key):
+        unit = row["unit"]
+        lo, hi = row[f"{key}_lo"], row[f"{key}_hi"]
+        if lo is None and hi is None:
+            return ""
+        return f"\n[{'-' if lo is None else number(lo, unit)}, {'-' if hi is None else number(hi, unit)}]"
+
+    def table(fig, box, title, rows, first, header, with_limits):
+        ax = fig.add_axes(box)
+        ax.axis("off")
+        ax.set_title(title, fontsize=9, loc="left")
+        text = [
+            [first(r)]
+            + [number(r["mean"], r["unit"])]
+            + [number(r[k], r["unit"]) + (limits(r, k) if with_limits else "") for k in keys]
+            for r in rows
+        ]
+        tab = ax.table(
+            cellText=text,
+            colLabels=[header, "mean"] + [f"{k[1:]} %" for k in keys],
+            colWidths=[0.29, 0.085] + [0.125] * len(keys),
+            loc="upper center",
+        )
+        tab.auto_set_font_size(False)
+        tab.set_fontsize(6.5)
+        tab.scale(1, 2.0 if with_limits else 1.5)
+
+    rows = evaluated["rows"]
+    # Page 10: quantiles over runs. Page 11: pooled deviation.
+    fig = plt.figure(figsize=size)
+    fig.text(0.05, 0.95, f"Quantiles of area and deviation over the runs (n = {n})", fontsize=13)
+    table(
+        fig,
+        (0.04, 0.74, 0.92, 0.17),
+        f"Area with T more than {threshold:g} °C above the reference [m²], quantiles over runs",
+        [r for r in rows if r["group"] == "area"],
+        lambda r: r["reference"],
+        "reference",
+        True,
+    )
+    table(
+        fig,
+        (0.04, 0.12, 0.92, 0.55),
+        "Deviation per run [°C], quantiles over runs",
+        [r for r in rows if r["group"] == "deviation per run" and r["reference"] != "background"],
+        lambda r: f"{r['quantity'].replace('reference', r['reference'])}, {r['region']}",
+        "quantity, region",
+        True,
+    )
+    notes = [
+        "Brackets: distribution-free 95 % confidence interval; '-' means that n is too small to bound this side.",
+        f"Warm area: cells where the reference '{evaluated['primary']}' is more than {threshold:g} °C above background "
+        f"({evaluated['warm_area_m2']:.0f} m²).",
+    ]
+    for j, line in enumerate(notes):
+        fig.text(0.05, 0.075 - 0.017 * j, line, fontsize=8)
+    pdf.savefig(fig)
+    plt.close(fig)
+
+    fig = plt.figure(figsize=size)
+    fig.text(0.05, 0.95, f"Quantiles of the deviation over runs and cells (n = {n})", fontsize=13)
+    table(
+        fig,
+        (0.04, 0.5, 0.92, 0.41),
+        "Deviation pooled over runs and cells [°C]",
+        [r for r in rows if r["group"] == "deviation pooled"],
+        lambda r: f"{r['quantity'].replace('reference', r['reference'])}, {r['region']}",
+        "quantity, region",
+        False,
+    )
+    area = ", ".join(f"{k[1:]} %: {v:.0f}" for k, v in evaluated["area_of_quantile_map_m2"].items())
+    notes = [
+        "Every cell of every run counts as one value. Cells of one run are correlated, so no interval is given.",
+        "'T - reference' keeps the sign: its upper quantiles describe runs that are warmer than the reference.",
+        f"Area where the pixel-wise quantile map exceeds background + {threshold:g} °C [m²]: {area}.",
+    ]
+    for k, line in enumerate(notes):
+        fig.text(0.05, 0.46 - 0.018 * k, line, fontsize=8)
+    pdf.savefig(fig)
+    plt.close(fig)
+
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -418,6 +621,15 @@ def main(argv=None) -> int:
     p.add_argument("--out", type=Path, default=Path("run_output/thesis/uq_report"))
     p.add_argument("--max-runs", type=int, default=0, help="Use only the first N realizations (0 = all)")
     p.add_argument("--thresholds", type=float, nargs="+", default=[0.1, 1.0], help="Exceedance thresholds in °C")
+    p.add_argument(
+        "--reference",
+        choices=REFERENCES,
+        default="mean",
+        help="Reference of the maps and the warm area: ensemble mean, ensemble median, or LGCNN on the central input",
+    )
+    p.add_argument(
+        "--area-threshold", type=float, default=1.0, help="Threshold in °C of the area above background/reference"
+    )
     p.add_argument("--background", type=float, default=BACKGROUND_C)
     p.add_argument("--receptors", type=int, nargs=2, action="append", metavar=("ROW", "COL"), default=None)
     p.add_argument("--roi", type=int, nargs=4, default=list(ROI), metavar=("R0", "R1", "C0", "C1"))
@@ -431,20 +643,46 @@ def main(argv=None) -> int:
 
     data = collect(args.ensemble, args)
     meta = data["meta"]
-    mu, sd, bounds = meta.get("mu", MU), meta.get("sd", SD), tuple(meta.get("bounds", BOUNDS))
-    latent = latent_from_log10k(data["validation_k"], mu, sd, bounds).astype(np.float32)
+    prior = PermeabilityPrior.from_meta(meta)
+    latent = prior.to_latent(10 ** data["validation_k"].astype(np.float64)).astype(np.float32)
     design = data["design"]
     cells = np.asarray(design["cells_rc"]) if design else np.zeros((0, 2), dtype=int)
-    obs: list[float] = latent_from_log10k(np.asarray(design["log10k"]), mu, sd, bounds).tolist() if design else []
-    scales = tuple(meta.get("scales_m", (250.0, 250.0)))
-    validation = validate_latent_ensemble(latent, cells, obs, cell_size_m=CELL_M, scales_m=scales)
+    obs: list[float] = prior.to_latent(10 ** np.asarray(design["log10k"])).tolist() if design else []
+    validation = validate_latent_ensemble(
+        latent,
+        cells,
+        obs,
+        cell_size_m=CELL_M,
+        scales_m=prior.scales_m,
+        far_factor=feasible_far_factor(latent.shape[1:], cells, cell_size_m=CELL_M, scales_m=prior.scales_m),
+        correlation=prior.correlation,
+    )
     rows = qoi_rows(data, args)
 
-    build_pdf(data, validation, rows, args, out / "uq_report.pdf")
-    with (out / "qoi_summary.csv").open("w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
-        w.writeheader()
-        w.writerows(rows)
+    declared, evaluated = reference_evaluation(data, args)
+
+    build_pdf(data, validation, rows, declared, evaluated, args, out / "uq_report.pdf")
+    for name, table in (("qoi_summary", rows), ("reference_evaluation", evaluated["rows"])):
+        with (out / f"{name}.csv").open("w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=list(table[0]))
+            w.writeheader()
+            w.writerows(table)
+    np.savez_compressed(
+        out / "quantile_maps.npz",
+        levels=evaluated["levels"],
+        **{k: v.astype(np.float32) for k, v in evaluated["maps"].items()},
+    )
+    (out / "reference_evaluation.json").write_text(
+        json.dumps(
+            dict(
+                n=data["n"],
+                declaration=declared,
+                **{k: v for k, v in evaluated.items() if k not in ("maps", "areas")},
+            ),
+            indent=1,
+        ),
+        encoding="utf-8",
+    )
     exceed_area = {
         f"P(dT>{thr:g})>=0.5_area_m2": float((p >= 0.5).sum() * CELL_M**2) for thr, p in data["exceed"].items()
     }
@@ -459,7 +697,14 @@ def main(argv=None) -> int:
     )
     archive = out.with_suffix(".zip")
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
-        for name in ("uq_report.pdf", "qoi_summary.csv", "qoi_summary.json"):
+        for name in (
+            "uq_report.pdf",
+            "qoi_summary.csv",
+            "qoi_summary.json",
+            "reference_evaluation.csv",
+            "reference_evaluation.json",
+            "quantile_maps.npz",
+        ):
             z.write(out / name, Path(out.name) / name)
     print(f"Report: {out / 'uq_report.pdf'}  (archive {archive})")
     return 0

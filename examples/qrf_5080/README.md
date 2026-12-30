@@ -34,10 +34,14 @@ Download `run_output/qrf_5080.zip` when the command prints `Archive for download
 - The run can be restarted with the same command. Finished realizations in
   `ensemble/NNNN.npz` are kept, and only missing ones are computed.
 - `--stage analyze` or `--stage report` reruns only the QRF analysis or the report from an existing ensemble.
-- `--scales ROW_M COL_M` sets the correlation lengths (default 250 m isotropic), and `--seed-offset` sets the first seed.
+- The prior is a parameter set: `--prior configs/priors/thesis_5080.yaml`, or the single options `--kernel`
+  (`gaussian`, `matern32`, `exponential`), `--scales ROW_M COL_M` (default 250 m isotropic), `--log10k-mean`,
+  `--log10k-sd` and `--log10k-bounds LO HI` or `--no-bounds` (lognormal without truncation). Single options override
+  the file. Kernels other than `gaussian` need `python -m pip install gstools`. `--seed-offset` sets the first seed.
+- `--stage inputs` draws and validates only the permeability fields (`inputs/NNNN.npz`), without LGCNN.
   A different input model needs a new `--out`.
-- Borehole conditioning is on by default, see below. `--boreholes 0` draws the earlier unconditioned
-  ensemble. An existing unconditioned `--out` is rejected unless `--boreholes 0` is passed.
+- Borehole conditioning is on by default, see below. `--unconditional` (or `--boreholes 0`) draws from the prior
+  alone. `--boreholes-file wells.csv` (columns `row`, `col`, `log10k`) conditions on given values. An existing unconditioned `--out` is rejected unless `--boreholes 0` is passed.
 - `--zip-fields` also puts the full permeability and temperature fields into the ZIP (about 2.5 MB per realization).
 
 ## Setup of the experiment
@@ -55,6 +59,8 @@ Download `run_output/qrf_5080.zip` when the command prints `Archive for download
 - The ensemble folder also holds `boreholes.json` (cells and values), `kriging_mean_log10k.npy`,
   `kriging_std_latent.npy` and `reference_kriging_mean_T.npy`, the LGCNN prediction on the kriging-mean field.
   Pass the last one to `subsurface-uq-thesis run E4 --reference-field` to use it as T_ref.
+- Without boreholes the central input is the homogeneous median permeability, and its LGCNN output is
+  `reference_prior_median_T.npy`. `meta.json` records the prior and how the inputs were generated (`input_origin`).
 - The analysis uses the 80 × 64 cell window around the pumps at 27.5 years. The output origin of 5080 is 166.
 - Scalar QRF: mean and maximum temperature and the area with ΔT > 1 K. Features are 8 × 8 patch means of log10 K
   plus five local features. Validation uses five-fold cross-validation over realizations and is compared with
