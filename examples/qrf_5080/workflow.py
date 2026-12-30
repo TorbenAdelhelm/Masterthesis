@@ -318,7 +318,8 @@ def validate_ensemble(args, out):
     import matplotlib.pyplot as plt
     from subsurface_uq.sampling.ensemble_validation import feasible_far_factor, validate_latent_ensemble
     from subsurface_uq.sampling.prior import BOUNDS_5080, PermeabilityPrior
-    folder = out / ("inputs" if args.stage == "inputs" else "ensemble")
+    only_inputs = args.stage == "inputs" or not (out / "ensemble").is_dir()
+    folder = out / ("inputs" if only_inputs else "ensemble")
     files = sorted(folder.glob("[0-9][0-9][0-9][0-9].npz"))
     if len(files) < 2:
         raise SystemExit(f"{folder} holds fewer than two realizations; run --stage inputs or ensemble first")
