@@ -146,8 +146,9 @@ def report(args, out):
     # Input marginal against the 5080 training marginal used by the generator.
     lk = np.concatenate([p[1].ravel() for p in pairs])
     lo, hi = np.log10(study.BOUNDS)
-    summary["input_window_log10k"] = dict(mean=float(lk.mean()), sd=float(lk.std()), generator_mu=study.MU,
-                                          generator_sd=study.SD, fraction_at_bounds=float(np.mean((lk <= lo+1e-6) | (lk >= hi-1e-6))))
+    meta = json.loads((out / "ensemble" / "meta.json").read_text(encoding="utf-8"))
+    summary["input_window_log10k"] = dict(mean=float(lk.mean()), sd=float(lk.std()), generator_mu=meta["mu"],
+                                          generator_sd=meta["sd"], fraction_at_bounds=float(np.mean((lk <= lo+1e-6) | (lk >= hi-1e-6))))
     with (dest / "comparison.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()

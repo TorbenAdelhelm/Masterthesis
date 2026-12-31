@@ -127,6 +127,9 @@ $W --kernel exponential --scales 300 150 --log10k-mean -9.6 --log10k-sd 0.4 --no
 `--stage inputs` draws and validates only the permeability fields, without LGCNN. The metrics
 come from the UQ report above, one call per ensemble.
 
+`configs/priors/training_5080.yaml` matches the fields LGCNN 5080 was trained on; the default prior
+does so less well ([comparison](prior_training_support.md)).
+
 The options accept any prior, but LGCNN 5080 is only valid near its training data. The
 E3 check found it unusable at 25 m correlation length, and rougher kernels (`matern32`,
 `exponential`) have not been checked against PFLOTRAN. The validation reports the share of

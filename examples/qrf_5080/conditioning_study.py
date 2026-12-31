@@ -4,11 +4,12 @@
       --baseline run_output/qrf_5080_uncond --out run_output/conditioning_study
 
 For every hidden field (``--truth-seeds``, default 1 to 10) two conditional ensembles are run
-with ``workflow.py``. Both use the default prior and four boreholes:
+with ``workflow.py``. Both use the prior of ``--prior`` (default: the default prior of ``workflow.py``)
+and four boreholes:
 
 * ``near``: the positions of the default ensemble. The first borehole lies 22 m from the upstream pump.
 * ``moved``: the same positions, but the first borehole is moved to the cell ``--moved-cell``,
-  260 m beside that pump. It is then more than one correlation length from both pumps.
+  260 m beside that pump, more than one correlation length from both pumps.
 
 Both layouts of a hidden field use the same random numbers, so their difference is caused by the
 position. Different hidden fields use different random numbers. Hidden field 1 with ``near`` repeats
@@ -42,21 +43,25 @@ def case_arguments(args, layout, seed):
             "--seed-offset", str(1000 + 10000 * (seed - 1)), "--borehole-cells", *(str(v) for c in cells for v in c),
             "--asset-root", str(args.asset_root), "--device", args.device, "--threads", str(args.threads),
             "--out", str(case_folder(args.out, layout, seed))]
+    if args.prior is not None:
+        argv += ["--prior", str(args.prior)]
     for name in ("release25_repo", "cnn1_dir", "cnn2_dir"):
         if getattr(args, name) is not None:
             argv += ["--" + name.replace("_", "-"), getattr(args, name)]
     return argv
 
 
-def check_baseline(folder):
-    """The baseline must be an unconditional ensemble of the default prior."""
+def check_baseline(folder, prior_file=None):
+    """The baseline must be an unconditional ensemble of the same prior."""
     from subsurface_uq.sampling.prior import PermeabilityPrior
     path = folder / "ensemble" / "meta.json"
     if not path.is_file():
         raise SystemExit(f"--baseline {folder} holds no ensemble/meta.json")
     meta = json.loads(path.read_text(encoding="utf-8"))
-    if meta.get("boreholes") or PermeabilityPrior.from_meta(meta) != PermeabilityPrior():
-        raise SystemExit(f"--baseline {folder} is not an unconditional ensemble of the default prior")
+    prior = PermeabilityPrior() if prior_file is None else PermeabilityPrior.from_yaml(prior_file)
+    if meta.get("boreholes") or PermeabilityPrior.from_meta(meta) != prior:
+        raise SystemExit(f"--baseline {folder} is not an unconditional ensemble of the "
+                         f"{'default prior' if prior_file is None else f'prior {prior_file}'}")
     if meta.get("step3_grid") != workflow.STEP3_GRID:
         raise SystemExit(f"--baseline {folder} was computed before the plume offset fix; rerun it with workflow.py")
 
@@ -66,6 +71,7 @@ def main(argv=None):
     p.add_argument("--baseline", type=Path, default=Path("run_output/qrf_5080_uncond"),
                    help="Output folder of the unconditional ensemble")
     p.add_argument("--out", type=Path, default=Path("run_output/conditioning_study"))
+    p.add_argument("--prior", type=Path, default=None, help="Prior YAML file as in workflow.py; the baseline must use it too")
     p.add_argument("--truth-seeds", type=int, nargs="+", default=list(range(1, 11)))
     p.add_argument("--n", type=int, default=200, help="Runs per case")
     p.add_argument("--moved-cell", type=int, nargs=2, default=list(MOVED), metavar=("ROW", "COL"))
@@ -82,7 +88,7 @@ def main(argv=None):
     if len(seeds) < 3 or seeds[0] < 1 or args.n < 2:
         p.error("choose at least three positive --truth-seeds and --n of at least 2")
     args.out = args.out.resolve()
-    check_baseline(args.baseline)
+    check_baseline(args.baseline, args.prior)
     layouts = ("near", "moved")
     if args.stage == "all":
         for i, (seed, layout) in enumerate([(s, name) for s in seeds for name in layouts], 1):
