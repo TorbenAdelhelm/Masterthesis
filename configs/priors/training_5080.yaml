@@ -1,0 +1,6 @@
+# Prior matched to the Perlin fields that LGCNN 5080 was trained on (docs/prior_training_support.md).
+kernel: perlin5080          # hole-effect correlation J0(h) exp(-(0.3 h)^2 / 2)
+scales_m: [180.0, 180.0]    # close to the fitted 198 m; 175-185 m matches the small-scale roughness better
+mean_log10: -9.6185         # mean of log10 k over all cells of the three fields, k in m^2
+sd_log10: 0.412             # SD of log10 k over the same cells
+bounds_m2: [1.0193679918450561e-11, 5.09683995922528e-9]   # range of the 5080 data

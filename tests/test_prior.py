@@ -51,7 +51,7 @@ def test_marginal_is_lognormal_or_truncated_and_invertible():
         assert np.sum(prior.marginal_pdf(grid)) * (grid[1] - grid[0]) == pytest.approx(1.0, abs=2e-3)
 
 
-@pytest.mark.parametrize("kernel", ["matern32", "exponential"])
+@pytest.mark.parametrize("kernel", ["matern32", "exponential", "perlin5080"])
 def test_conditioning_with_other_kernels_has_kriging_moments(kernel):
     prior = PermeabilityPrior(kernel=kernel, scales_m=(40.0, 40.0))
     cells, scores = np.array([[5, 5], [15, 12]]), np.array([1.5, -1.0])
@@ -61,6 +61,14 @@ def test_conditioning_with_other_kernels_has_kriging_moments(kernel):
     np.testing.assert_allclose(z[:, cells[:, 0], cells[:, 1]], np.tile(scores, (3000, 1)), atol=1e-4)
     np.testing.assert_allclose(z.mean(0), cond.kriging_mean(), atol=0.09)
     np.testing.assert_allclose(z.std(0), cond.kriging_std(), atol=0.07)
+
+
+def test_training_prior_has_the_correlation_of_the_5080_fields():
+    prior = PermeabilityPrior.from_yaml(ROOT / "configs/priors/training_5080.yaml")
+    # Mean autocorrelation of log10 k along rows and columns of RUN_1, RUN_2 and RUN_4.
+    for lag, expected in {100: 0.92, 200: 0.71, 300: 0.43, 400: 0.16, 500: -0.05, 600: -0.16, 700: -0.20}.items():
+        assert abs(prior.correlation(lag, 0.0) - expected) < 0.09
+        assert prior.correlation(lag, 0.0) == prior.correlation(0.0, lag)
 
 
 def test_parameter_files_and_bad_parameters():

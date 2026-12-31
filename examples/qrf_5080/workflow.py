@@ -418,8 +418,8 @@ def main(argv=None):
     p.add_argument("--out", type=Path, default=Path("run_output/qrf_5080"))
     p.add_argument("--n", type=int, default=300, help="Number of realizations")
     p.add_argument("--prior", type=Path, default=None, help="YAML parameter set of the prior, see configs/priors/")
-    p.add_argument("--kernel", choices=["gaussian", "matern32", "exponential"], default=None,
-                   help="Covariance kernel of the latent field (default gaussian; the others need GSTools)")
+    p.add_argument("--kernel", choices=["gaussian", "matern32", "exponential", "perlin5080"], default=None,
+                   help="Covariance kernel of the latent field (default gaussian; matern32 and exponential need GSTools)")
     p.add_argument("--scales", type=float, nargs=2, default=None, metavar=("ROW_M", "COL_M"),
                    help="Correlation lengths of the log-permeability field (default 250 250)")
     p.add_argument("--log10k-mean", type=float, default=None, help="Mean of the normal law of log10 k (k in m²)")

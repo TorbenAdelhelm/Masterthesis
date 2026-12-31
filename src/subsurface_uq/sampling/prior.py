@@ -9,13 +9,17 @@ Kernels (``h`` = distance scaled by the correlation length per axis):
 * ``gaussian``: ``exp(-h^2 / 2)``, squared-exponential, very smooth. The default.
 * ``matern32``: ``(1 + sqrt(3) h) exp(-sqrt(3) h)``, once differentiable.
 * ``exponential``: ``exp(-h)``, continuous but rough.
+* ``perlin5080``: ``J0(h) exp(-(0.3 h)^2 / 2)``, a hole effect: correlation falls below zero
+  near 480 m (for 180 m) and returns to zero. It matches the Perlin fields that LGCNN 5080
+  was trained on, which have no variation on scales much longer than their 711 m lattice.
+  The product of two valid covariances in the plane is valid.
 
-The same length therefore means a different correlation at a given distance: at one
-length the correlation is 0.61, 0.48 and 0.37.
+For the first three kernels the same length therefore means a different correlation at a
+given distance: at one length the correlation is 0.61, 0.48 and 0.37.
 
 The field is drawn without a truncated expansion: by convolution of white noise for the
 Gaussian kernel (the draws of ``examples/pflotran_5080/domain_study.py``) and by circulant
-embedding for the others (``gstools_reference``, needs GSTools).
+embedding for the others (``gstools_reference``, needs GSTools; ``perlin5080`` does not).
 
 Conditioning on boreholes is not part of the prior; see ``conditional_gaussian``.
 """
@@ -30,7 +34,8 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from scipy.special import ndtr, ndtri
+from scipy import fft
+from scipy.special import j0, ndtr, ndtri
 
 from .gstools_reference import GSToolsReferenceFFTSampler, GSToolsReferenceSpec
 
@@ -43,7 +48,8 @@ SD_5080 = 0.5197386150718087
 BOUNDS_5080 = (1.0193679918450561e-11, 5.09683995922528e-9)
 
 _FAMILIES = {"gaussian": "gaussian", "matern32": "matern32_radial", "exponential": "exponential_radial"}
-KERNELS = tuple(_FAMILIES)
+KERNELS = (*_FAMILIES, "perlin5080")
+PERLIN_DAMPING = 0.3  # Gaussian damping of the Bessel kernel, per correlation length
 
 
 def convolved_gaussian(
@@ -67,6 +73,34 @@ def convolved_gaussian(
         # Drop every circularly wrapped output.
         z = z[len(weights) - 1 :, :] if axis == 0 else z[:, len(weights) - 1 :]
     return z
+
+
+def damped_bessel_correlation(d_row_m: Array | float, d_col_m: Array | float, scales_m: tuple[float, float]) -> Array:
+    """``J0(h) exp(-(0.3 h)^2 / 2)`` with ``h`` the offset scaled by the length per axis."""
+    h = np.hypot(np.asarray(d_row_m) / scales_m[0], np.asarray(d_col_m) / scales_m[1])
+    return j0(h) * np.exp(-0.5 * (PERLIN_DAMPING * h) ** 2)
+
+
+def damped_bessel_sampler(shape: tuple[int, int], cell_size_m: float, scales_m: tuple[float, float], workers: int = 4):
+    """Function ``seed -> [H,W]``: circulant embedding of :func:`damped_bessel_correlation`.
+
+    The torus is large enough that no lag inside ``shape`` wraps and that the correlation is
+    negligible (below 1e-7) at half its period, so the spectrum is non-negative up to roundoff.
+    """
+    reach = [math.ceil(math.sqrt(2 * math.log(1e7)) / PERLIN_DAMPING * ell / cell_size_m) for ell in scales_m]
+    torus = tuple(fft.next_fast_len(2 * max(n, r), real=True) for n, r in zip(shape, reach, strict=True))
+    lags = [np.minimum(np.arange(n), n - np.arange(n)) * cell_size_m for n in torus]
+    spectrum = fft.rfft2(damped_bessel_correlation(lags[0][:, None], lags[1][None], scales_m), workers=workers).real
+    if spectrum.min() < -1e-6 * spectrum.max():
+        raise ValueError("cell size too coarse for the correlation length: the covariance is not positive")
+    root = np.sqrt(np.clip(spectrum, 0.0, None))
+
+    def draw(seed: int) -> Array:
+        noise = np.random.default_rng(seed).standard_normal(torus)
+        field = fft.irfft2(root * fft.rfft2(noise, workers=workers), s=torus, workers=workers)
+        return field[: shape[0], : shape[1]]
+
+    return draw
 
 
 @dataclass(frozen=True)
@@ -190,10 +224,14 @@ class PermeabilityPrior:
 
     def correlation(self, d_row_m: Array | float, d_col_m: Array | float) -> Array:
         """Correlation of the latent field for offsets in metres."""
+        if self.kernel == "perlin5080":
+            return damped_bessel_correlation(d_row_m, d_col_m, self.scales_m)
         return self._spec.correlation(d_row_m, d_col_m)
 
     def latent_sampler(self, shape: tuple[int, int], cell_size_m: float, *, workers: int = 4):
         """Function ``seed -> [H,W]`` drawing unconditional latent fields."""
         if self.kernel == "gaussian":
             return lambda seed: convolved_gaussian(shape, cell_size_m, self.scales_m, np.random.default_rng(seed))
+        if self.kernel == "perlin5080":
+            return damped_bessel_sampler(shape, cell_size_m, self.scales_m, workers)
         return GSToolsReferenceFFTSampler(self._spec, shape, cell_size_m=cell_size_m, workers=workers).sample_residual
