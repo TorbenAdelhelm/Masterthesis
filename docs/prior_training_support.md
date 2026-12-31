@@ -74,12 +74,17 @@ solution of the same 576 x 544 problem.
 With 24 runs per group only large differences would show. The comparison cannot exclude a moderate
 effect of unusual inputs. A second limit is the training set itself: one field.
 
-## Use
+## Use in the thesis
+
+Decision of 2026-12-31: the thesis ensembles use `training_5080`. The finished ensembles with
+`thesis_5080` stay as the sensitivity case for the choice of prior. The workflow default is
+unchanged, so the prior is named in every command:
 
 ```bash
-python examples/qrf_5080/workflow.py --stage ensemble --n 1200 \
-  --prior configs/priors/training_5080.yaml --out run_output/qrf_5080_cond_v3
+PRIOR="--prior configs/priors/training_5080.yaml --asset-root run_output/gaussian-assets"
+python examples/qrf_5080/workflow.py --stage ensemble --n 1200 $PRIOR --unconditional --out run_output/qrf_5080_uncond_v3
+python examples/qrf_5080/workflow.py --stage ensemble --n 1200 $PRIOR --out run_output/qrf_5080_cond_v3
+python examples/qrf_5080/conditioning_study.py $PRIOR --baseline run_output/qrf_5080_uncond_v3 --out run_output/conditioning_study_v3
 ```
 
-Add `--unconditional` and another `--out` for the ensemble without boreholes. The default prior of
-the workflow is unchanged.
+`configs/rq1.thesis.yaml` (E2) still describes the old prior.

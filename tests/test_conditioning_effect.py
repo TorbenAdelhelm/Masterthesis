@@ -94,3 +94,37 @@ def test_study_runs_both_layouts_on_the_same_hidden_fields(tmp_path, monkeypatch
     finally:
         for name in ("conditioning_study", "workflow", "domain_study", "run"):
             sys.modules.pop(name, None)
+
+
+def test_study_script_passes_the_prior_on_and_checks_the_baseline(tmp_path, monkeypatch):
+    import argparse
+    import json
+    import sys
+    from pathlib import Path
+
+    import pytest
+
+    from subsurface_uq.sampling.prior import PermeabilityPrior
+
+    root = Path(__file__).resolve().parents[1]
+    prior_file = root / "configs/priors/training_5080.yaml"
+    monkeypatch.syspath_prepend(str(root / "examples" / "qrf_5080"))
+    try:
+        import conditioning_study as study
+
+        args = argparse.Namespace(
+            n=2, prior=prior_file, moved_cell=[282, 324], asset_root=Path("."), device="cpu", threads=1,
+            out=tmp_path, release25_repo=None, cnn1_dir=None, cnn2_dir=None)
+        argv = study.case_arguments(args, "moved", 3)
+        assert argv[argv.index("--prior") + 1] == str(prior_file)
+        prior = PermeabilityPrior.from_yaml(prior_file)
+        (tmp_path / "ensemble").mkdir()
+        (tmp_path / "ensemble" / "meta.json").write_text(json.dumps(dict(
+            kernel=prior.kernel, scales_m=prior.scales_m, mu=prior.mean_log10, sd=prior.sd_log10,
+            bounds=prior.bounds_m2, step3_grid=study.workflow.STEP3_GRID)))
+        study.check_baseline(tmp_path, prior_file)
+        with pytest.raises(SystemExit, match="default prior"):
+            study.check_baseline(tmp_path)
+    finally:
+        for name in ("conditioning_study", "workflow", "domain_study", "run", "flow_diagnostics"):
+            sys.modules.pop(name, None)
